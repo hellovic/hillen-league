@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -105,6 +105,30 @@ class RefreshTests(unittest.TestCase):
             ).fetchone()[0])
             self.assertEqual("Updated group", refreshed.execute(
                 "SELECT name FROM groups WHERE season_id=33 AND group_id=21").fetchone()[0])
+
+    def test_detail_page_retry_and_rollback_preserve_healthy_divisions(self):
+        url = scraper.BASE + "scores.php?season_id=33&event_id=1"
+        cache = Mock()
+        retained = {}
+        attempts = []
+
+        def scrape(cache, store, season, group, incremental):
+            attempts.append(group)
+            store.conn.execute("UPDATE groups SET name='Refreshed' WHERE season_id=? AND group_id=?",
+                               (season, group))
+            if group == 4 or (group == 16 and attempts.count(group) == 1):
+                raise scraper.DivisionPageError(url, "Incomplete box score")
+
+        with patch.object(scraper, "scrape_group", scrape):
+            self.assertTrue(scraper.refresh_database(str(self.db), [(33, 4), (33, 16)], cache,
+                                                    allow_group_fallback=True, retained=retained))
+        self.assertEqual([4, 4, 16, 16], attempts)
+        self.assertEqual(2, cache.get.call_count)
+        cache.get.assert_called_with(url, force=True)
+        self.assertEqual({(33, 4): "Incomplete box score"}, retained)
+        with contextlib.closing(sqlite3.connect(self.db)) as refreshed:
+            refreshed_ids = refreshed.execute("SELECT group_id FROM groups WHERE name='Refreshed'").fetchall()
+            self.assertEqual([(16,)], refreshed_ids)
 
     def test_result_withdrawal_removes_details_and_player_totals(self):
         c = self.store.conn

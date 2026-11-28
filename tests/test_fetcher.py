@@ -38,6 +38,16 @@ class FetcherTests(unittest.TestCase):
         self.assertEqual('"source-v1"', self.fetcher._request.call_args.args[1]["If-None-Match"])
         self.assertEqual(1, self.fetcher.revalidations)
 
+    def test_forced_refetch_bypasses_memory_and_http_validators(self):
+        url = scraper.BASE + "scores.php?event_id=1"
+        self.fetcher._request = Mock(return_value=(200, headers(ETag='"cached"'), PAGE.encode()))
+        self.fetcher.get(url)
+        replacement = PAGE.replace("Source page", "Rechecked page")
+        self.fetcher._request.return_value = (200, headers(), replacement.encode())
+        self.assertEqual(replacement, self.fetcher.get(url, force=True))
+        self.assertNotIn("If-None-Match", self.fetcher._request.call_args.args[1])
+        self.assertEqual(replacement, self.fetcher.get(url))
+
     def test_invalid_response_is_not_retried_or_cached(self):
         self.fetcher._request = Mock(return_value=(200, headers(), b"<html>Unavailable</html>"))
         with self.assertRaises(scraper.ScrapeError):

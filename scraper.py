@@ -75,6 +75,8 @@ class Fetcher:
         self.seen_urls = set()
         self.requests = 0
         self.requests_by_page = Counter()
+        self.cache_hits_by_page = Counter()
+        self.detail_policy = Counter()
         self.connections = {}
         self.network_bytes = 0
         self.handshakes = 0
@@ -146,27 +148,28 @@ class Fetcher:
             connection.close()
             raise
 
-    def get(self, url, max_age=None):
+    def get(self, url, max_age=None, *, force=False):
         # Explicit clearing starts a new validation pass. Bounded eviction
         # leaves entries in the cache and retains once-per-pass URL reuse.
         if not self.responses:
             self.seen_urls.clear()
-        if url in self.responses:
+        if not force and url in self.responses:
             self.memory_hits += 1
             return self.responses[url]
         path = self._cache_path(url)
-        if url in self.seen_urls:
+        if not force and url in self.seen_urls:
             self.memory_hits += 1
             with open(path, encoding="utf-8") as f:
                 return self._remember(url, f.read())
-        if os.path.exists(path) and (not self.refresh or (
+        if not force and os.path.exists(path) and (not self.refresh or (
                 max_age is not None and time.time() - os.path.getmtime(path) < max_age)):
             with open(path, encoding="utf-8", errors="replace") as f:
                 self._remember(url, f.read())
             self.cache_hits += 1
+            self.cache_hits_by_page[urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1]] += 1
             return self.responses[url]
         validators = {}
-        if os.path.exists(path):
+        if not force and os.path.exists(path):
             try:
                 with open(path + ".http.json", encoding="utf-8") as f:
                     validators = json.load(f)
@@ -242,6 +245,8 @@ class Fetcher:
                 "memory_hits": self.memory_hits, "revalidations": self.revalidations,
                 "retries": self.retries, "unique_pages": len(self.seen_urls),
                 "requests_by_page": dict(sorted(self.requests_by_page.items())),
+                "cache_hits_by_page": dict(sorted(self.cache_hits_by_page.items())),
+                "detail_policy": dict(sorted(self.detail_policy.items())),
                 "responses": self.observations}
 
 
@@ -827,10 +832,31 @@ class ScrapeError(ValueError):
     """A source response is incomplete; never promote this refresh."""
 
 
+class DivisionPageError(ScrapeError):
+    """A specific division detail page can be retried without changing shared listings."""
+
+    def __init__(self, url, message):
+        super().__init__(message)
+        self.url = url
+
+
+class InvalidSourcePage(ScrapeError):
+    """An HTTP response did not contain recognizable source HTML."""
+
+
+def division_page(cache, url, marker=None, max_age=None):
+    try:
+        html = cache.get(url, max_age=max_age)
+        require_page(html, url, marker)
+        return html
+    except InvalidSourcePage as error:
+        raise DivisionPageError(url, str(error)) from error
+
+
 def require_page(html, label, marker=None):
     if ('id="main-content"' not in html or '</html>' not in html.lower()
             or (marker is not None and not re.search(marker, html, re.S))):
-        raise ScrapeError(f"Incomplete or unrecognized source page: {label}")
+        raise InvalidSourcePage(f"Incomplete or unrecognized source page: {label}")
 
 
 def require_schedule_rows(html, group_name, rows):
@@ -861,11 +887,11 @@ def settled_score_age(previous, event, incremental, today):
 
 
 def scrape_group(cache, store, season_id, group_id, incremental=False):
-    div = cache.get(f"{BASE}division.php?season_id={season_id}&group_id={group_id}")
-    require_page(div, f"division s{season_id}/g{group_id}", r'<div class="kopa-main-col">')
+    division_url = f"{BASE}division.php?season_id={season_id}&group_id={group_id}"
+    div = division_page(cache, division_url, r'<div class="kopa-main-col">')
     title = re.search(r'<h3 class="widget-title style12"><span class="myfont"[^>]*>([^<]+)</span>', div)
     if not title or not title.group(1).strip():
-        raise ScrapeError(f"Division s{season_id}/g{group_id} has no title")
+        raise DivisionPageError(division_url, f"Division s{season_id}/g{group_id} has no title")
     group_name = title.group(1).strip()
     print(f"group: {group_name} (s{season_id}/g{group_id})")
     store.upsert_season(season_id, f"第{season_id}屆驍籃青少年籃球聯賽")
@@ -873,7 +899,7 @@ def scrape_group(cache, store, season_id, group_id, incremental=False):
     teams = parse_division_teams(div)
     main = extract_div_block(div, div.index('<div class="kopa-main-col">'))
     if not teams and 'team_id=' in main:
-        raise ScrapeError(f"Team list failed to parse: {group_name}")
+        raise DivisionPageError(division_url, f"Team list failed to parse: {group_name}")
     old_teams = {row[0] for row in store.conn.execute(
         "SELECT team_id FROM season_teams WHERE season_id=? AND group_id=?", (season_id, group_id))}
     old_boards = {tuple(row) for row in store.conn.execute(
@@ -894,11 +920,11 @@ def scrape_group(cache, store, season_id, group_id, incremental=False):
     for row in standings:
         store.upsert_standings({**row, "season_id": season_id, "group_id": group_id})
 
-    board_html = cache.get(f"{BASE}statistics.php?season_id={season_id}&group_id={group_id}")
-    require_page(board_html, "leaderboards", r'<div class="widget kopa-entry-list statistics-table">')
+    board_url = f"{BASE}statistics.php?season_id={season_id}&group_id={group_id}"
+    board_html = division_page(cache, board_url, r'<div class="widget kopa-entry-list statistics-table">')
     for category in CATEGORY_CN:
         if not re.search(r'<h3[^>]*><span[^>]*>' + re.escape(category) + r'</span>', board_html):
-            raise ScrapeError(f"Missing leaderboard category {category}")
+            raise DivisionPageError(board_url, f"Missing leaderboard category {category}")
     boards = parse_leaderboards(board_html)
     new_boards = {(r["category"], r["rank"], r["player_id"], r["team_id"], r["games"], r["total"], r["avg"]) for r in boards}
     # Rank changes still update the public leaderboard, but unchanged metrics
@@ -909,7 +935,7 @@ def scrape_group(cache, store, season_id, group_id, incremental=False):
     board_main = extract_div_block(board_html, board_html.index('<div class="widget kopa-entry-list statistics-table">'))
     expected_players = set(re.findall(r'player_id=(\d+)', board_main))
     if expected_players != {str(row["player_id"]) for row in boards}:
-        raise ScrapeError(f"Incomplete leaderboard rows for {group_name}")
+        raise DivisionPageError(board_url, f"Incomplete leaderboard rows for {group_name}")
     store.conn.execute("DELETE FROM stat_leaderboards WHERE season_id=? AND group_id=?", (season_id, group_id))
     for row in boards:
         store.upsert_player(row["player_id"], row["player_name"])
@@ -938,16 +964,21 @@ def scrape_group(cache, store, season_id, group_id, incremental=False):
         if not store.conn.execute("SELECT 1 FROM rosters WHERE season_id=? AND team_id=? AND player_id=?", (season_id, row["team_id"], row["player_id"])).fetchone():
             dirty_teams.add(row["team_id"])
     for tid, name in teams:
-        html = cache.get(f"{BASE}teams_detail_info.php?season_id={season_id}&team_id={tid}",
-                         max_age=TEAM_PAGE_MAX_AGE if incremental and tid not in dirty_teams else None)
-        require_page(html, f"team {tid}", r'<div class="player-profile">')
+        team_url = f"{BASE}teams_detail_info.php?season_id={season_id}&team_id={tid}"
+        age = TEAM_PAGE_MAX_AGE if incremental and tid not in dirty_teams else None
+        if isinstance(cache, Fetcher):
+            cache.detail_policy["team eligible for cache" if age else "team forced recheck"] += 1
+        html = division_page(cache, team_url, r'<div class="player-profile">', age)
         if widget_block_before(html, "隊員名單") is None or widget_block_before(html, "賽程") is None:
-            raise ScrapeError(f"Missing roster or schedule for team {tid}")
+            raise DivisionPageError(team_url, f"Missing roster or schedule for team {tid}")
         profile, roster, schedule = parse_team_page(html, season_id, tid)
-        require_schedule_rows(widget_block_before(html, "賽程"), group_name, schedule)
+        try:
+            require_schedule_rows(widget_block_before(html, "賽程"), group_name, schedule)
+        except ScrapeError as error:
+            raise DivisionPageError(team_url, str(error)) from error
         roster_block = widget_block_before(html, "隊員名單")
         if len(set(re.findall(r'player_id=(\d+)', roster_block))) != len(roster):
-            raise ScrapeError(f"Incomplete roster for team {tid}")
+            raise DivisionPageError(team_url, f"Incomplete roster for team {tid}")
         if profile.get("captain_player_id"):
             store.upsert_player(profile["captain_player_id"], "")
         store.upsert_season_team({**profile, "group_id": group_id})
@@ -975,27 +1006,29 @@ def scrape_group(cache, store, season_id, group_id, incremental=False):
             age = settled_score_age(old, event, incremental, today)
             if {event["home_team_id"], event["away_team_id"]} & changed_board_teams:
                 age = None
-            html = cache.get(f"{BASE}scores.php?season_id={season_id}&event_id={eid}", max_age=age)
-            require_page(html, f"game {eid}")
+            if isinstance(cache, Fetcher):
+                cache.detail_policy["score eligible for cache" if age else "score forced recheck"] += 1
+            score_url = f"{BASE}scores.php?season_id={season_id}&event_id={eid}"
+            html = division_page(cache, score_url, max_age=age)
             game = parse_scores_page(html, season_id, eid)
             if not game["home_team_id"] or not game["away_team_id"] or not game["date"]:
-                raise ScrapeError(f"Missing score details for result {eid}")
+                raise DivisionPageError(score_url, f"Missing score details for result {eid}")
             if game["status"] in ("completed", "forfeit"):
                 for label, team_key in (("主隊總計數據", "home_team_id"), ("客隊總計數據", "away_team_id")):
                     block = widget_block_after(html, label, "player_stats")
                     expected = set(re.findall(r'player_id=(\d+)', block or ""))
                     parsed = {str(row["player_id"]) for row in game["box"] if row["team_id"] == game[team_key]}
                     if not block or not expected or expected != parsed:
-                        raise ScrapeError(f"Incomplete box score for result {eid}")
+                        raise DivisionPageError(score_url, f"Incomplete box score for result {eid}")
                 if len(game["quarters"]) != 2 or len(game["team_stats"]) != 2:
-                    raise ScrapeError(f"Incomplete quarter/team statistics for result {eid}")
+                    raise DivisionPageError(score_url, f"Incomplete quarter/team statistics for result {eid}")
             if (game["home_team_id"], game["away_team_id"]) != (event["home_team_id"], event["away_team_id"]):
-                raise ScrapeError(f"Conflicting teams for result {eid}")
+                raise DivisionPageError(score_url, f"Conflicting teams for result {eid}")
             # The listings and score pages must describe the same result.
             expected = (event["home_score"], event["away_score"])
             actual = (game["home_score"], game["away_score"])
             if expected != actual and not (expected == (0, 0) and game["status"] == "not_played"):
-                raise ScrapeError(f"Conflicting scores for result {eid}")
+                raise DivisionPageError(score_url, f"Conflicting scores for result {eid}")
             game.update(group_id=group_id, date=event["date"], start=event["start"],
                         end=event["end"], venue=event.get("venue") or game["venue"])
         for side in ("home", "away"):
@@ -1008,7 +1041,6 @@ def scrape_group(cache, store, season_id, group_id, incremental=False):
         store.replace_game(game)
     keep = set(events)
     store.prune_pending_games(season_id, group_id, keep)
-    store.commit()
     print(f"  {len(teams)} teams, {len(events)} fixtures")
 
 
@@ -1016,14 +1048,15 @@ def scrape_group(cache, store, season_id, group_id, incremental=False):
 ACTIVE_GROUPS = [(32, g) for g in (26, 27, 28, 30, 31)] + [(33, g) for g in (25, 26, 27, 11, 16, 28, 29)] + [(33, g) for g in (14, 34, 35, 2, 15, 17, 18, 19, 37, 38, 3, 12, 20, 21, 32, 36, 4, 5, 6, 9, 22, 23, 31, 33, 7, 8, 13, 24, 30, 10)]
 
 
-def refresh_database(db_path, selections, cache, incremental=False, *, allow_group_fallback=False):
+def refresh_database(db_path, selections, cache, incremental=False, *, allow_group_fallback=False, retained=None):
     if not allow_group_fallback:
         return _refresh_database(db_path, selections, cache, incremental)
 
+    retained = {} if retained is None else retained
     with tempfile.TemporaryDirectory() as directory:
         report = os.path.join(directory, "validation.json")
         try:
-            return _refresh_database(db_path, selections, cache, incremental, report)
+            return _refresh_database(db_path, selections, cache, incremental, report, retained)
         except subprocess.CalledProcessError as error:
             if error.returncode != 1 or not os.path.isfile(report):
                 raise
@@ -1032,15 +1065,16 @@ def refresh_database(db_path, selections, cache, incremental=False, *, allow_gro
             if not failures or any(group is None for group in failures):
                 raise
             failed_groups = {tuple(group) for group in failures}
-            remaining = [group for group in selections if group not in failed_groups]
+            remaining = [group for group in selections if group not in failed_groups and group not in retained]
             if not remaining or not failed_groups.issubset(selections):
                 raise
             for season, group in sorted(failed_groups):
+                retained[(season, group)] = "database validation mismatch"
                 print(f"Keeping previously validated data for season {season}, group {group}", flush=True)
-            return _refresh_database(db_path, remaining, cache, incremental)
+            return _refresh_database(db_path, remaining, cache, incremental, retained=retained)
 
 
-def _refresh_database(db_path, selections, cache, incremental, failure_report=None):
+def _refresh_database(db_path, selections, cache, incremental, failure_report=None, retained=None):
     """Validate a complete staged refresh; leave the original byte-identical on failure/no-op."""
     from refresh_diff import dataset_digest
     db_path = os.path.abspath(db_path)
@@ -1054,8 +1088,32 @@ def _refresh_database(db_path, selections, cache, incremental, failure_report=No
                 before = dataset_digest(source)
                 source.backup(target)
         store = Store(staged)
+        processed = 0
         for season, group in selections:
-            scrape_group(cache, store, season, group, incremental)
+            for attempt in range(2):
+                try:
+                    scrape_group(cache, store, season, group, incremental)
+                except DivisionPageError as error:
+                    store.conn.rollback()
+                    if retained is None or not store.conn.execute(
+                            "SELECT 1 FROM groups WHERE season_id=? AND group_id=?", (season, group)).fetchone():
+                        raise
+                    if attempt == 0 and cache.refresh:
+                        print(f"Retrying season {season}, group {group}: {error}", flush=True)
+                        try:
+                            cache.get(error.url, force=True)
+                        except InvalidSourcePage as retry_error:
+                            error = retry_error
+                        else:
+                            continue
+                    retained[(season, group)] = str(error)
+                    print(f"Keeping previously validated data for season {season}, group {group}: {error}", flush=True)
+                else:
+                    store.commit()
+                    processed += 1
+                break
+        if selections and not processed:
+            raise ScrapeError("No division could be refreshed")
         for season in {s for s, _ in selections}:
             store.conn.execute("DELETE FROM rosters WHERE season_id=? AND NOT EXISTS "
                                "(SELECT 1 FROM season_teams st WHERE st.season_id=rosters.season_id "
@@ -1098,12 +1156,15 @@ def main():
     started = time.perf_counter()
     here = os.path.dirname(os.path.abspath(__file__))
     cache = Fetcher(os.path.join(here, "cache"), refresh=args.refresh or args.incremental)
+    retained = {}
     try:
         changed = refresh_database(args.db, ACTIVE_GROUPS if args.active else [(args.season, args.group)],
-                                   cache, args.incremental, allow_group_fallback=args.active)
+                                   cache, args.incremental, allow_group_fallback=args.active, retained=retained)
     finally:
         cache.close()
     metrics = {"changed": changed, "seconds": time.perf_counter() - started, **cache.metrics()}
+    metrics["retained_divisions"] = [{"season": season, "group": group, "reason": reason}
+                                      for (season, group), reason in sorted(retained.items())]
     if args.result_file:
         with open(args.result_file, "w", encoding="utf-8") as f:
             json.dump(metrics, f, indent=2)
