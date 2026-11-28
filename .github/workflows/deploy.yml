@@ -17,6 +17,15 @@ on:
     branches: [main]
     paths:
       - 'server.py'
+      - 'scraper.py'
+      - 'validate.py'
+      - 'refresh_diff.py'
+      - 'start.sh'
+      - 'scripts/check_refresh_schedule.py'
+      - 'scripts/verify_export.sh'
+      - 'tests/**'
+      - 'refresh-scheduler/*.mjs'
+      - '.github/workflows/refresh.yml'
       - 'dashboard/**'
       - 'react-dashboard/**'
       - 'schema.sql'
@@ -57,6 +66,7 @@ jobs:
       - name: Build the static site
         run: |
           python3 -m unittest discover -s tests
+          node --test refresh-scheduler/worker.test.mjs
           python3 validate.py
           python3 server.py --export docs
 

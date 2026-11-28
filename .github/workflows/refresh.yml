@@ -101,14 +101,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/check_refresh_schedule.py --audit
 
-      - name: Test refresh and export regressions
-        run: |
-          python3 -m unittest discover -s tests
-          node --test refresh-scheduler/worker.test.mjs
-
       - name: Refresh, validate and rebuild the site
         id: refresh
-        run: ./start.sh
+        run: ./start.sh --refresh-smoke
 
       - name: Record successful source check
         if: ${{ !cancelled() && steps.refresh.outputs.checked_at != '' }}

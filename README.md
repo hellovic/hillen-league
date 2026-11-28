@@ -308,12 +308,18 @@ Run `python3 -m unittest discover -s tests` for the isolated refresh/export
 regressions. `bash scripts/verify_export.sh docs` checks the generated site before
 a data commit or Pages upload. Tests never scrape or publish.
 
+The scheduled workflow uses the shorter export smoke test for data changes.
+It opens fixtures, standings and a box score in both Girls and Boys. The
+code-change deployment runs the full Python and browser suites. A routine
+refresh validates the staged database before promotion. An export-only run
+validates the database it was given.
+
 ## Scheduled refresh (GitHub Actions)
 
 A **GitHub Actions workflow** (`.github/workflows/refresh.yml`) runs the same
 `./start.sh` in GitHub's cloud on a schedule, so your Mac doesn't need to be on.
 It refreshes a staged database and validates it. If public data changed, it
-rebuilds `docs/`, runs the browser suite on that export, commits the database
+rebuilds `docs/`, runs the browser smoke test on that export, commits the database
 back to `main`, and publishes the verified site as a Pages artifact. A second workflow
 (`.github/workflows/deploy.yml`) republishes whenever a site-shaping file lands
 on `main`, so a local `./start.sh` push goes live the same way.
@@ -338,6 +344,12 @@ on `main`, so a local `./start.sh` push goes live the same way.
 * The commit is authored by "Hillen League Bot" (`actions@users.noreply.github.com`).
 * If validation fails, the workflow aborts before committing — it will not push
   broken data.
+* For an incomplete division detail page, the scraper refetches that page once.
+  If the division still fails, it retains its last validated data and validates
+  the combined database. A **Partial refresh** summary lists retained divisions.
+  Errors in shared pages or failures without an identified division block
+  publication. The summary includes request counts and disk cache hits by page
+  type so changes to cache policy can be measured.
 * Free-tier note: cloud runners use GitHub Actions minutes (public repos = free;
   private repos = a 2,000 min/month allowance). One run is a few minutes.
 

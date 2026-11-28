@@ -27,15 +27,18 @@ cd "$(dirname "$0")"
 
 PUSH=1
 REFRESH=1
+VERIFY_MODE=""
 SNAPSHOT=".refresh_snapshot.json"
 for arg in "$@"; do
   case "$arg" in
     --no-push)    PUSH=0 ;;
     --no-refresh) REFRESH=0 ;;
+    --refresh-smoke) VERIFY_MODE=--refresh-smoke ;;
     -h|--help)
-      echo "Usage: $0 [--no-push] [--no-refresh]"
+      echo "Usage: $0 [--no-push] [--no-refresh] [--refresh-smoke]"
       echo "  --no-push     commit locally but do not push to GitHub"
       echo "  --no-refresh  skip the live-site scrape; only export/commit/push"
+      echo "  --refresh-smoke  run the shorter browser check on the export"
       exit 0 ;;
     *) echo "unknown option: $arg (see --help)"; exit 2 ;;
   esac
@@ -55,13 +58,27 @@ if [ "$REFRESH" = "1" ]; then
   trap 'rm -f "$RESULT"' EXIT
   python3 scraper.py --active --incremental --result-file "$RESULT"
   CONTENT_CHANGED=$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1]))["changed"]))' "$RESULT")
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    python3 - "$RESULT" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+import json
+import sys
+with open(sys.argv[1], encoding="utf-8") as file:
+    metrics = json.load(file)
+retained = metrics["retained_divisions"]
+print("### Partial refresh" if retained else "### Full refresh")
+for division in retained:
+    print(f"- Retained last validated data for season {division['season']}, division {division['group']}")
+for key in ("requests_by_page", "cache_hits_by_page", "detail_policy"):
+    print()
+    print("- " + key.replace("_", " ").capitalize() + " — " +
+          (", ".join(f"{label}={count}" for label, count in metrics[key].items()) or "none"))
+PY
+  fi
 else
   echo "==> skipping scrape (--no-refresh)"
+  python3 validate.py || { echo "!! validation failed — not committing"; exit 1; }
 fi
 
-# 2. validation gate
-echo "==> validating database"
-python3 validate.py || { echo "!! validation failed — not committing"; exit 1; }
 if [ "$REFRESH" = "1" ] && [ -n "${GITHUB_OUTPUT:-}" ]; then
   echo "checked_at=$(TZ=Asia/Hong_Kong date '+%Y-%m-%d %H:%M:%S HKT')" >> "$GITHUB_OUTPUT"
 fi
@@ -79,7 +96,7 @@ if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
 
 echo "==> exporting static site to docs/"
 python3 server.py --export docs
-bash scripts/verify_export.sh docs
+bash scripts/verify_export.sh docs "$VERIFY_MODE"
 
 REFRESH_SUMMARY=""
 if [ "$REFRESH" = "1" ]; then

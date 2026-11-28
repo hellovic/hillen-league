@@ -165,6 +165,37 @@ const scoped=async(gender,n)=>{
  const games=await evaluate(`new Set(window.LEAGUE_DATA.meta.groups.filter(g => /GIRL/i.test(g.name) === ${gender === 'girls'}).flatMap(g => window.LEAGUE_DATA[[g.season_id,g.group_id,'games'].join('/')] || []).map(g => g.event_id)).size`);
  check(gender+' scoped footer',info.foot.includes(games+' games'),info.foot);
 };
+if (process.argv.includes("--refresh-smoke")) {
+  for (const [gender, girls] of [["girls", true], ["boys", false]]) {
+    await open('/season/33?gender=' + gender);
+    const fixture = await evaluate(`(() => {
+        const data = window.LEAGUE_DATA;
+        for (const group of data.meta.groups) {
+          if (group.season_id !== 33 || /GIRL/i.test(group.name) !== ${girls}) continue;
+          const prefix = '33/' + group.group_id;
+          const game = (data[prefix + '/games'] || []).find(row => row.status === 'completed');
+          if (game && data[prefix + '/standings']?.length) return [group.group_id, game.event_id];
+        }
+        return null;
+      })()`);
+    if (!fixture) throw new Error("No completed game with standings for " + gender);
+    const [group, event] = fixture;
+    const scope = `?season=33&group=${group}&gender=${gender}`;
+    await open('/games' + scope);
+    await waitFor(`!!document.querySelector('#t-games tbody tr')`, gender + ' fixtures');
+    await open('/standings' + scope);
+    await waitFor(`!!document.querySelector('#view table tbody tr')`, gender + ' standings');
+    await open('/games/' + event + scope);
+    await waitFor(`!!document.querySelector('[id^=box-tbl-]')`, gender + ' box score');
+    check(gender + ' fixtures, standings and box score render', await evaluate(
+      `document.querySelector('#gender-${gender}').getAttribute('aria-pressed') === 'true'`));
+  }
+  check('no page exceptions', pageErrors.length === 0, pageErrors.join(';'));
+  ws.close();
+  chrome.kill();
+  stopPreview();
+  process.exit(results.every(result => result.ok) ? 0 : 1);
+}
 await sess('Network.enable');await sess('Network.setBlockedURLs',{urls:['*data/33-5-players.json*']});await open('/players?season=33&group=5&gender=boys');check('lazy player list failure shows retry',await evaluate(`!!document.querySelector('#view [role=alert] button')`));await sess('Network.setBlockedURLs',{urls:[]});await evaluate(`document.querySelector('#view [role=alert] button').click()`);await waitFor(`!!document.querySelector('#t-players tbody tr')`,'list retry');check('lazy player list retry restores rows',await evaluate(`document.querySelectorAll('#t-players tbody tr').length>0`));await sess('Page.navigate',{url:BASE+'/'});await waitFor(`document.querySelectorAll('.season-card').length===7`,'default Girls');
 await setViewport(1440,1000,false);await open('/season/33');check('Girls is the default',await evaluate(`document.querySelector('#gender-girls').getAttribute('aria-pressed')==='true'`));await scoped('girls',7);
 check('switch left of theme',await evaluate(`document.querySelector('.gender-switch').getBoundingClientRect().right<=document.querySelector('#theme-toggle').getBoundingClientRect().left`));
