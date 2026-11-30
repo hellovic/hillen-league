@@ -197,6 +197,9 @@ react-dashboard/
 before a data commit or Pages upload. Publishing remains a separate, explicitly
 requested push; an export by itself does not deploy anything.
 
+The browser suites wait for the requested route to render. Set
+`VERIFY_EVIDENCE_DIR` to save the division suite's screenshots and JSON results.
+
 Requirements: **Node.js 22+** and `npm ci --prefix react-dashboard` (both
 workflows do this; `server.py` prints the exact command if `node_modules` is
 missing). CI steps added in `.github/workflows/deploy.yml` and

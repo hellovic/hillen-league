@@ -39,11 +39,12 @@ const LIST_VIEWS = new Set(["standings", "teams", "players", "games", "leaders",
 const TAB_FOR = { teams: "teams", players: "players", games: "games", compare: "compare" };
 
 function parseHash() {
-  const raw = (location.hash || "").replace(/^#\/?/, "");
+  const hash = location.hash;
+  const raw = hash.replace(/^#\/?/, "");
   const [path, query] = raw.split("?");
   const parts = path.split("/").filter(Boolean);
   const params = new URLSearchParams(query || "");
-  return { parts, params };
+  return { parts, params, hash };
 }
 
 function validGroup(season, group) {
@@ -303,9 +304,12 @@ export default function App() {
   useEffect(() => {
     if (!routeReady && !currentDataError) {
       document.documentElement.dataset.route = "";
+      document.documentElement.dataset.renderedHash = "";
       return;
     }
-    document.documentElement.dataset.route = (location.hash || "").replace(/^#\/?/, "").split("?")[0];
+    const hash = route.hash || location.hash;
+    document.documentElement.dataset.route = hash.replace(/^#\/?/, "").split("?")[0];
+    document.documentElement.dataset.renderedHash = hash;
     trackPageview();
   }, [route, ctx, routeReady, currentDataError]);
 

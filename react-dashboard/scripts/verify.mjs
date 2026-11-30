@@ -1,162 +1,11 @@
-/**
- * Headless smoke test for the built app.
- *
- *   npm run verify
- *
- * 1. starts `vite preview` on :4173 (production bundle, not the dev server)
- *    — unless VERIFY_BASE is set, in which case that URL is tested as-is
- *    (e.g. the site that `python3 server.py --export docs` produced)
- * 2. drives Chrome through the DevTools protocol
- * 3. asserts routing, sorting, search, theme, chart rendering and — the one
- *    thing the design must never regress — zero horizontal overflow at both
- *    390 px and 1440 px on every route
- *
- * Exits non-zero on the first failed group, so it can gate a deploy.
- * Chrome is located via CHROME_PATH, falling back to the macOS app bundle and
- * the usual Linux/Windows install locations.
- */
-import { spawn } from "node:child_process";
+/** Full dashboard regression suite. VERIFY_BASE selects an existing site. */
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import process from "node:process";
+import { reporter, sleep, startBrowser } from "./browser.mjs";
 
-const PORT = 4173;
-// VERIFY_BASE=http://host:port/ verifies an already-running site (the exported
-// static build, say) instead of starting `vite preview`.
-const BASE = (process.env.VERIFY_BASE || `http://127.0.0.1:${PORT}`).replace(/\/$/, "");
-const EXTERNAL = !!process.env.VERIFY_BASE;
-const ROOT = new URL("..", import.meta.url).pathname;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-const CHROME_CANDIDATES = [
-  process.env.CHROME_PATH,
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "/usr/bin/google-chrome",
-  "/usr/bin/chromium",
-  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-].filter(Boolean);
-const chromePath = CHROME_CANDIDATES.find((p) => existsSync(p));
-if (!chromePath) {
-  console.error("Chrome not found. Set CHROME_PATH to run the verification.");
-  process.exit(2);
-}
-
-// ---------------------------------------------------------------- preview server
-const preview = EXTERNAL
-  ? null
-  : spawn(`${ROOT}node_modules/.bin/vite`, ["preview", "--port", String(PORT), "--strictPort"], {
-      cwd: ROOT,
-      stdio: "ignore",
-    });
-const stopPreview = () => {
-  try { preview?.kill("SIGTERM"); } catch {}
-};
-process.on("exit", stopPreview);
-
-for (let i = 0; i < 100; i++) {
-  try {
-    const r = await fetch(BASE + "/");
-    if (r.ok) break;
-  } catch {}
-  if (i === 99) {
-    console.error(EXTERNAL ? "site not reachable at " + BASE : "preview server did not start on " + PORT);
-    stopPreview();
-    process.exit(2);
-  }
-  await sleep(100);
-}
-
-// ---------------------------------------------------------------------- chrome
-const chrome = spawn(chromePath, [
-  "--headless", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
-  "--remote-debugging-port=9345", `--user-data-dir=${mkdtempSync(join(tmpdir(), "hl-verify-"))}`, "about:blank",
-], { stdio: "ignore" });
-process.on("exit", () => { try { chrome.kill(); } catch {} });
-
-let version;
-for (let i = 0; i < 80; i++) {
-  try {
-    version = await (await fetch("http://127.0.0.1:9345/json/version")).json();
-    break;
-  } catch { await sleep(200); }
-}
-if (!version) {
-  console.error("Chrome did not expose a DevTools endpoint.");
-  process.exit(2);
-}
-
-const ws = new WebSocket(version.webSocketDebuggerUrl);
-let msgId = 0;
-const pending = new Map();
-const pageErrors = [];
-ws.onmessage = (event) => {
-  const msg = JSON.parse(event.data);
-  if (msg.id && pending.has(msg.id)) {
-    pending.get(msg.id)(msg);
-    pending.delete(msg.id);
-  }
-  if (msg.method === "Runtime.exceptionThrown") {
-    pageErrors.push(msg.params.exceptionDetails.exception?.description || msg.params.exceptionDetails.text);
-  }
-};
-await new Promise((r) => (ws.onopen = r));
-
-const send = (method, params = {}) =>
-  new Promise((resolve) => {
-    const id = ++msgId;
-    pending.set(id, resolve);
-    ws.send(JSON.stringify({ id, method, params }));
-  });
-
-const target = await send("Target.createTarget", { url: "about:blank" });
-const attached = await send("Target.attachToTarget", { targetId: target.result.targetId, flatten: true });
-const session = attached.result.sessionId;
-const sess = (method, params = {}) =>
-  new Promise((resolve) => {
-    const id = ++msgId;
-    pending.set(id, resolve);
-    ws.send(JSON.stringify({ id, method, params, sessionId: session }));
-  });
-
-await sess("Runtime.enable");
-await sess("Page.enable");
-// The toggle checks exercise dark → light. Fresh Linux and macOS profiles can
-// inherit different system defaults, so make that starting condition explicit.
-await sess("Emulation.setEmulatedMedia", {
-  features: [{ name: "prefers-color-scheme", value: "dark" }],
-});
-const evaluate = async (expression) => {
-  const r = await sess("Runtime.evaluate", { expression, returnByValue: true });
-  if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails));
-  return r.result.result.value;
-};
-const waitFor = async (expression, label, timeout = 6000) => {
-  const started = Date.now();
-  while (Date.now() - started < timeout) {
-    try { if (await evaluate(expression)) return; } catch {}
-    await sleep(100);
-  }
-  throw new Error("timed out waiting for " + label);
-};
-const setViewport = (width, height, mobile) =>
-  sess("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
-const open = async (hash) => {
-  await sess("Page.navigate", { url: BASE + "/#" + hash });
-  // Wait for the app to report the new route: navigating between two hashes of
-  // the same document does not reload, so a plain "view has children" check
-  // would pass against the previous page. The route marker drops the query.
-  const route = hash.split("?")[0];
-  await waitFor(`document.documentElement.dataset.route === ${JSON.stringify(route.slice(1))}`, "route " + route);
-  await sleep(150);
-};
-
-// ---------------------------------------------------------------------- checks
-const results = [];
-const check = (name, ok, detail = "") => {
-  results.push({ name, ok, detail });
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  [${detail}]` : ""}`);
-};
+const { base: BASE, send, sess, evaluate, waitFor, setViewport, open, pageErrors, close } = await startBrowser();
+const { check, finish } = reporter();
 
 await setViewport(1440, 1000, false);
 await open("/season/33");
@@ -1625,6 +1474,7 @@ check("shooting breakdown shows three rates and counts at 320 px", await evaluat
     stats.scrollWidth <= stats.clientWidth + 1;
 })()`));
 
+await open("/standings?season=33&group=16");
 await evaluate(`(() => {
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Hong_Kong", year: "numeric", month: "2-digit", day: "2-digit",
@@ -1672,9 +1522,5 @@ check("records can return to the season leaderboards", await evaluate('!!documen
 
 check("no uncaught page exceptions", pageErrors.length === 0, pageErrors.join(" | ").slice(0, 400));
 
-const failed = results.filter((r) => !r.ok);
-console.log(`\n${results.length} checks, ${results.length - failed.length} passed, ${failed.length} failed`);
-ws.close();
-try { chrome.kill(); } catch {}
-try { preview?.kill("SIGTERM"); } catch {}
-process.exit(failed.length ? 1 : 0);
+await close();
+finish();
