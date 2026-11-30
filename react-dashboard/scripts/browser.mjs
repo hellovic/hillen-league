@@ -51,10 +51,19 @@ export async function startBrowser() {
     const exited = chrome?.pid && chrome.exitCode === null && chrome.signalCode === null
       ? once(chrome, "exit")
       : null;
+    if (exited && socket?.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ id: 0, method: "Browser.close" }));
+      await Promise.race([exited, sleep(1000, undefined, { ref: false })]);
+    }
     socket?.close();
     stop();
     await exited;
-    rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+    try {
+      rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+    } catch (error) {
+      // Chrome helpers can finish writing after the browser process exits.
+      console.warn(`Could not remove temporary Chrome profile: ${error.message}`);
+    }
     process.removeListener("exit", stop);
   }
 
