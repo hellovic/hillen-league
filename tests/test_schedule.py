@@ -30,7 +30,7 @@ class ScheduleTests(unittest.TestCase):
         rows, outside = schedule.audit_schedule(crons, runs, now)
         self.assertEqual(24, len(rows))
         self.assertEqual(1, outside)
-        self.assertEqual(datetime.datetime.fromisoformat("2026-11-07T01:20:00Z"), rows[-2][1])
+        self.assertEqual(datetime.datetime(2026, 11, 7, 1, 20, tzinfo=datetime.timezone.utc), rows[-2][1])
         self.assertIsNone(rows[-1][1])
 
 

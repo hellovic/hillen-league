@@ -48,9 +48,16 @@ def scheduled_starts(repository, since, token):
     return payload["workflow_runs"]
 
 
+def parse_timestamp(value):
+    # Python 3.9 and 3.10 require an explicit offset in fromisoformat().
+    if value.endswith("Z"):
+        value = value[:-1] + "+00:00"
+    return datetime.datetime.fromisoformat(value)
+
+
 def audit_schedule(crons, runs, now):
     since = now - datetime.timedelta(days=7)
-    starts = sorted(datetime.datetime.fromisoformat(run["run_started_at"])
+    starts = sorted(parse_timestamp(run["run_started_at"])
                     for run in runs if run["event"] == "schedule" and run["head_branch"] == "main"
                     and run.get("run_started_at") and run["status"] not in {"queued", "pending", "requested", "waiting"}
                     and run["conclusion"] not in {"cancelled", "skipped"})
@@ -80,7 +87,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--audit", action="store_true", help="compare the past seven days of slots and runs")
     parser.add_argument("--runs-file", type=Path, help="replay a GitHub runs API response")
-    parser.add_argument("--as-of", type=datetime.datetime.fromisoformat, help="audit cutoff with UTC offset")
+    parser.add_argument("--as-of", type=parse_timestamp, help="audit cutoff with UTC offset")
     args = parser.parse_args()
     now = args.as_of or datetime.datetime.now(UTC)
     if now.tzinfo is None:
