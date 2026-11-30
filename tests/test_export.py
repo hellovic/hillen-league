@@ -11,6 +11,26 @@ import server
 
 
 class ExportTests(unittest.TestCase):
+    def test_non_export_directory_is_preserved(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory, "source.txt")
+            source.write_text("keep this")
+            with self.assertRaises(SystemExit):
+                server.export_static(directory)
+            self.assertEqual("keep this", source.read_text())
+
+    def test_build_failure_preserves_previous_export(self):
+        with tempfile.TemporaryDirectory() as directory:
+            site = Path(directory, "site")
+            site.mkdir()
+            (site / ".nojekyll").touch()
+            index = site / "index.html"
+            index.write_text("previous build")
+            with patch.object(server, "build_react_dashboard", side_effect=RuntimeError("build failed")):
+                with self.assertRaisesRegex(RuntimeError, "build failed"):
+                    server.export_static(site)
+            self.assertEqual("previous build", index.read_text())
+
     def test_split_files_preserve_every_payload_and_version_independently(self):
         bundle = {
             "meta": {"refreshed_at": "2026-11-04 13:51:44"},

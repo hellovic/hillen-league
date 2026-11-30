@@ -164,8 +164,10 @@ const startup = await evaluate(`(() => ({
   manifest: !!window.LEAGUE_DATA.__detail_files,
   details: Object.keys(window.LEAGUE_DATA).filter((k) => /^\\d+\\/\\d+\\/(teams|players|games)\\/\\d+$/.test(k)).length,
   fullBundle: performance.getEntriesByType("resource").some((r) => /\\/league-data\\.js/.test(r.name)),
+  routeCode: performance.getEntriesByType("resource").filter((r) => /\\/assets\\/(CompareView|PlayerStory|GameDetail|PlayerDetail)-/.test(r.name)).length,
 }))()`);
 check("overview boots without downloading full detail data", startup.manifest && startup.details === 0 && !startup.fullBundle, `${startup.details} detail payloads at startup`);
+check("overview defers comparison, career and detail code", startup.routeCode === 0);
 
 const spotlight = await evaluate(`(() => {
   const link = document.querySelector(".story-promo");
@@ -180,6 +182,8 @@ const spotlight = await evaluate(`(() => {
 check("Story spotlight sits under the header and needs no directory download", spotlight.underHeader && !spotlight.directoryLoaded && spotlight.action.startsWith("Go"));
 await evaluate(`document.querySelector(".story-promo-go").click()`);
 await waitFor(`document.documentElement.dataset.route === ${JSON.stringify(spotlight.route)}`, "featured player story");
+const entryRequests = await evaluate(`performance.getEntriesByType("resource").filter((r) => /\\/assets\\/index\\.js(\\?|$)/.test(r.name)).length`);
+check("opening a deferred route uses the original app entry", entryRequests === 1, `${entryRequests} entry requests`);
 const featuredStory = await evaluate(`(() => {
   const metrics = [...document.querySelectorAll(".story-career-metrics dd")];
   return { name: document.querySelector("#story-player-name").textContent,

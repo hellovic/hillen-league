@@ -19,6 +19,7 @@ cache/
 # team, player and standings table — 963 files). The workflows publish it as a
 # GitHub Pages artifact, so it never needs to be committed.
 docs/
+.hillen-export-*/
 
 # design/ is untracked evidence (screenshots, baselines, audit captures): never
 # commit it, and keep it out of `git add -A` when refreshing data.

@@ -1,7 +1,6 @@
 import { useT } from "../locale.jsx";
 import { useState } from "react";
 import { storySpotlights } from "../data.js";
-import "../styles/story-promo.css";
 
 export default function StoryPromo({ currentPlayerId }) {
   const tr = useT();

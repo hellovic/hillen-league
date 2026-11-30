@@ -11,15 +11,25 @@ import MobileNav from "./components/MobileNav.jsx";
 import Footer from "./components/Footer.jsx";
 import SeasonView from "./views/SeasonView.jsx";
 import StandingsView from "./views/StandingsView.jsx";
-import TeamsView from "./views/TeamsView.jsx";
-import TeamDetail from "./views/TeamDetail.jsx";
-import PlayersView from "./views/PlayersView.jsx";
-import PlayerDetail from "./views/PlayerDetail.jsx";
-import PlayerStory, { StoryDirectory } from "./views/PlayerStory.jsx";
-import GamesView from "./views/GamesView.jsx";
-import GameDetail from "./views/GameDetail.jsx";
-import LeadersView from "./views/LeadersView.jsx";
-import CompareView from "./views/CompareView.jsx";
+
+const listViews = {
+  __proto__: null,
+  teams: () => import("./views/TeamsView.jsx"),
+  players: () => import("./views/PlayersView.jsx"),
+  games: () => import("./views/GamesView.jsx"),
+  leaders: () => import("./views/LeadersView.jsx"),
+  compare: () => import("./views/CompareView.jsx"),
+  "player-story": () => import("./views/PlayerStory.jsx"),
+};
+const detailViews = {
+  __proto__: null,
+  teams: () => import("./views/TeamDetail.jsx"),
+  players: () => import("./views/PlayerDetail.jsx"),
+  games: () => import("./views/GameDetail.jsx"),
+};
+const viewModules = new Map();
+
+class ViewLoadError extends Error {}
 
 /* Hash router, mirroring route() in the OD app: the fragment is
  * `#/<view>[/<id>[/<id2>]][?season=&group=]`. Context (season + group) lives in
@@ -122,19 +132,30 @@ export default function App() {
 
   const [dataVersion, setDataVersion] = useState(0);
   const [dataError, setDataError] = useState(null);
-  const dataKey = route.parts.join("/") + "/" + ctx.season + "/" + ctx.group;
-  const dataReady = routeDataReady(route.parts, ctx);
-  const currentDataError = dataError?.key === dataKey ? dataError.error : null;
+  const parts = route.parts;
+  const view = parts[0] || "season";
+  const id = +parts[1] || null;
+  const loadView = (id && detailViews[view]) || listViews[view];
+  const viewModule = viewModules.get(loadView);
+  const RouteView = viewModule?.default;
+  const dataKey = parts.join("/") + "/" + ctx.season + "/" + ctx.group;
+  const dataReady = routeDataReady(parts, ctx);
+  const routeReady = dataReady && (!loadView || !!viewModule);
+  const currentDataError = !routeReady && dataError?.key === dataKey ? dataError.error : null;
   useEffect(() => {
-    if (dataReady) return;
+    if (routeReady) return;
     let cancelled = false;
-    loadRouteData(route.parts, ctx).then(() => {
+    // A deep link can fetch its code and league data in parallel.
+    const code = loadView && !viewModule ? loadView().then((module) => {
+      viewModules.set(loadView, module);
+    }, () => { throw new ViewLoadError("Could not load this page."); }) : null;
+    Promise.all([code, dataReady ? null : loadRouteData(parts, ctx)]).then(() => {
       if (!cancelled) setDataVersion((v) => v + 1);
     }).catch((error) => {
       if (!cancelled) setDataError({ key: dataKey, error });
     });
     return () => { cancelled = true; };
-  }, [dataKey, dataReady, dataVersion]);
+  }, [dataKey, routeReady, dataVersion]);
 
   /* -- routing ---------------------------------------------------------- */
   useEffect(() => {
@@ -221,10 +242,6 @@ export default function App() {
   const toggleTheme = () => setTheme((t) => (t === "light" ? "dark" : "light"));
 
   /* -- view dispatch ---------------------------------------------------- */
-  const parts = route.parts;
-  const view = parts[0] || "season";
-  const id = +parts[1] || null;
-  const id2 = +parts[2] || null;
   const active = TAB_FOR[view] || view;
   const viewKey = view === "player-story" ? parts.join("/") : dataKey;
 
@@ -254,23 +271,26 @@ export default function App() {
 
 
   const content = (() => {
+    if (currentDataError instanceof ViewLoadError) {
+      return <div className="empty" role="alert">{t(currentDataError.message)} <button type="button" onClick={() => location.reload()}>{t("Reload")}</button></div>;
+    }
     if (currentDataError) return <div className="empty" role="alert">{t(currentDataError.message)} <button type="button" onClick={() => { setDataError(null); setDataVersion((v) => v + 1); }}>{t("Retry")}</button></div>;
-    if (!dataReady) return <div className="empty" role="status">{t("Loading league data…")}</div>;
+    if (!routeReady) return <div className="empty" role="status">{t("Loading league data…")}</div>;
     switch (view) {
       case "teams":
-        return id ? <TeamDetail ctx={ctx} id={id} onAdoptContext={adoptContext} /> : <TeamsView ctx={ctx} />;
+        return id ? <RouteView ctx={ctx} id={id} onAdoptContext={adoptContext} /> : <RouteView ctx={ctx} />;
       case "players":
-        return id ? <PlayerDetail ctx={ctx} id={id} /> : <PlayersView ctx={ctx} />;
+        return <RouteView ctx={ctx} id={id} />;
       case "player-story":
-        return parts[1] ? <PlayerStory story={playerStory(id)} ctx={ctx} /> : <StoryDirectory gender={ctx.gender} />;
+        return parts[1] ? <RouteView story={playerStory(id)} ctx={ctx} /> : <viewModule.StoryDirectory gender={ctx.gender} />;
       case "games":
-        return id ? <GameDetail ctx={ctx} id={id} onAdoptContext={adoptContext} /> : <GamesView ctx={ctx} />;
+        return id ? <RouteView ctx={ctx} id={id} onAdoptContext={adoptContext} /> : <RouteView ctx={ctx} />;
       case "compare":
-        return <CompareView ctx={ctx} type={parts[1]} a={+parts[2] || null} b={+parts[3] || null} />;
+        return <RouteView ctx={ctx} type={parts[1]} a={+parts[2] || null} b={+parts[3] || null} />;
       case "standings":
         return <StandingsView ctx={ctx} />;
       case "leaders":
-        return <LeadersView ctx={ctx} />;
+        return <RouteView ctx={ctx} />;
       case "season":
         return <SeasonView ctx={ctx} seasonId={id || ctx.season} />;
       default:
@@ -281,13 +301,13 @@ export default function App() {
   /* Expose the rendered route for headless checks (scripts/verify.mjs) and
    * report it to PostHog (see src/analytics.js). */
   useEffect(() => {
-    if (!dataReady && !currentDataError) {
+    if (!routeReady && !currentDataError) {
       document.documentElement.dataset.route = "";
       return;
     }
     document.documentElement.dataset.route = (location.hash || "").replace(/^#\/?/, "").split("?")[0];
     trackPageview();
-  }, [route, ctx, dataReady, currentDataError]);
+  }, [route, ctx, routeReady, currentDataError]);
 
   const palette = useMemo(() => PALETTES[theme], [theme]);
 
