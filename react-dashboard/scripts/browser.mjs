@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,6 +10,7 @@ export { sleep };
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const port = 4173;
+const chromePort = 9345;
 const candidates = [
   process.env.CHROME_PATH,
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -47,7 +48,7 @@ export async function startBrowser() {
   process.once("exit", stop);
 
   async function close() {
-    const exited = chrome && chrome.exitCode === null && chrome.signalCode === null
+    const exited = chrome?.pid && chrome.exitCode === null && chrome.signalCode === null
       ? once(chrome, "exit")
       : null;
     socket?.close();
@@ -69,11 +70,19 @@ export async function startBrowser() {
     }, base, 10_000, 100);
 
     chrome = spawn(chromePath, ["--headless", "--no-sandbox", "--disable-gpu", "--hide-scrollbars",
-      "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
-    const endpoint = await poll(() => {
-      const [debugPort, path] = readFileSync(join(profile, "DevToolsActivePort"), "utf8").split(/\r?\n/);
-      return debugPort && path && `ws://127.0.0.1:${debugPort}${path}`;
-    }, "Chrome DevTools", 10_000, 50);
+      `--remote-debugging-port=${chromePort}`, `--user-data-dir=${profile}`, "about:blank"],
+      { stdio: ["ignore", "ignore", "pipe"] });
+    let chromeLog = "";
+    chrome.stderr.setEncoding("utf8");
+    chrome.stderr.on("data", chunk => { chromeLog = (chromeLog + chunk).slice(-2000); });
+    chrome.on("error", error => { chromeLog = error.message; });
+    const endpoint = await poll(async () => {
+      const response = await fetch(`http://127.0.0.1:${chromePort}/json/version`, { signal: AbortSignal.timeout(1000) });
+      return response.ok && (await response.json()).webSocketDebuggerUrl;
+    }, "Chrome DevTools", 15_000, 50).catch(error => {
+      if (chromeLog) throw new Error(`${error.message}\n${chromeLog}`, { cause: error });
+      throw error;
+    });
     socket = new WebSocket(endpoint);
     await Promise.race([
       once(socket, "open"),
@@ -119,8 +128,15 @@ export async function startBrowser() {
       return result.result.value;
     };
     const waitFor = (expression, label, timeout = 6000) => poll(() => evaluate(expression), label, timeout, 35);
-    const setViewport = (width, height, mobile) =>
-      sess("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
+    const setViewport = async (width, height, mobile) => {
+      await sess("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
+      // Resizing the browser and applying the app's media query happen separately.
+      const compact = width <= 767;
+      await waitFor(`(() => {
+        const header = document.querySelector(".topbar");
+        return !header || header.classList.contains("compact") === ${compact};
+      })()`, `header at ${width}px`);
+    };
     const open = async (route) => {
       const hash = "#" + route;
       const { result } = await sess("Page.navigate", { url: base + "/" + hash });
