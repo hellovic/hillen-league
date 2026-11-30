@@ -30,3 +30,4 @@ node_modules/
 
 # Disposable staged databases from atomic refreshes
 .hillen-refresh-*.db
+.hillen-refresh-*/

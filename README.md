@@ -265,9 +265,9 @@ children are reconciled against valid snapshots. Recorded results and voids are
 preserved when a rolling source listing omits them. Validation must pass before the
 new database replaces the original; failed refreshes leave it untouched.
 
-`./start.sh` runs `scraper.py --active --incremental` in one process. Fresh
-season pages are shared across divisions. Listings and leaderboards are checked
-every run. Team profiles and rosters can be reused for up to 24 hours. New
+`./start.sh` runs `scraper.py --active --incremental` in one process. Divisions
+share parsed pages for season standings and schedules. Listings and leaderboards
+are checked every run. Team profiles and rosters can be reused for up to 24 hours. New
 registrations, changed fixtures, missing pending fixtures and changed
 leaderboards force fresh checks. Normal fixtures come from the fresh season
 listing. A fixture published only on a team page can wait until the cache
@@ -311,16 +311,17 @@ a data commit or Pages upload. Tests never scrape or publish.
 The scheduled workflow uses the shorter export smoke test for data changes.
 It opens fixtures, standings and a box score in both Girls and Boys. The
 code-change deployment runs the full Python and browser suites. A routine
-refresh validates the staged database before promotion. An export-only run
-validates the database it was given.
+refresh promotes the staged database after data validation and browser
+verification both pass. An export-only run validates the database it was given.
 
 ## Scheduled refresh (GitHub Actions)
 
 A **GitHub Actions workflow** (`.github/workflows/refresh.yml`) runs the same
 `./start.sh` in GitHub's cloud on a schedule, so your Mac doesn't need to be on.
 It refreshes a staged database and validates it. If public data changed, it
-rebuilds `docs/`, runs the browser smoke test on that export, commits the database
-back to `main`, and publishes the verified site as a Pages artifact. A second workflow
+installs the dashboard dependencies, rebuilds `docs/`, and checks the export
+in Chrome. It uploads the Pages artifact before pushing the verified database
+to `main`, then deploys the artifact. A second workflow
 (`.github/workflows/deploy.yml`) republishes whenever a site-shaping file lands
 on `main`, so a local `./start.sh` push goes live the same way.
 

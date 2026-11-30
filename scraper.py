@@ -18,13 +18,14 @@ Stdlib only (urllib, sqlite3, re). Pages are cached under ./cache/ to make
 re-runs cheap and idempotent.
 """
 
-from collections import Counter, OrderedDict
+from collections import Counter, OrderedDict, defaultdict
 import argparse
 from contextlib import closing
 import datetime
 import gzip
 import http.client
 from email.utils import parsedate_to_datetime
+from functools import lru_cache
 import json
 import os
 import re
@@ -87,9 +88,7 @@ class Fetcher:
         self.observations = []
 
     def _ssl_context(self):
-        """Default context, extended with the GoDaddy G2 intermediate that the
-        site fails to send. Falls back to unverified if the intermediate can't
-        be fetched (read-only public data only)."""
+        """Use the system trust store and the source's missing intermediate."""
         ctx = ssl.create_default_context()
         inter = os.path.join(self.cache_dir, "gdig2.crt.pem")
         try:
@@ -99,9 +98,8 @@ class Fetcher:
                     with open(inter, "wb") as f:
                         f.write(resp.read())
             ctx.load_verify_locations(cafile=inter)
-        except Exception:  # noqa: BLE001
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
+        except OSError as error:
+            print(f"Could not load the source's TLS intermediate: {error}", file=sys.stderr)
         return ctx
 
     def _cache_path(self, url):
@@ -208,6 +206,8 @@ class Fetcher:
                         json.dump({"etag": response_headers.get("ETag"),
                                    "last_modified": response_headers.get("Last-Modified")}, f)
                 else:
+                    if status in (404, 410):
+                        raise InvalidSourcePage(f"Source page missing (HTTP {status}): {url}")
                     if status in (429, 503):
                         retry = response_headers.get("Retry-After")
                         try:
@@ -337,12 +337,16 @@ def parse_division_teams(html):
             re.findall(r'teams_detail_info\.php\?season_id=\d+&team_id=(\d+)">([^<]+)<', m.group(1))]
 
 
-def parse_standings(html, group_name):
-    """Standings table (分組表) for one group from division.php."""
-    out = []
+def standings_label(name):
+    return " ".join(name.split())
+
+
+@lru_cache(maxsize=2)
+def season_standings(html):
+    """Index standings (分組表) for every group in a shared season page."""
+    tables = defaultdict(dict)
     for m in re.finditer(r'<h3 class="element-title"><span class="myfont">([^<]*分組表)</span>', html):
-        if re.sub(r"\s+", " ", m.group(1).removesuffix("分組表")).strip() != re.sub(r"\s+", " ", group_name).strip():
-            continue
+        table = tables[standings_label(m.group(1).removesuffix("分組表"))]
         block = extract_div_block(html, m.start())
         rows = re.findall(r"<li>(.*?)</li>", block, re.S)
         for rank, r in enumerate(rows, start=1):
@@ -350,22 +354,22 @@ def parse_standings(html, group_name):
             tm = re.search(r"team_id=(\d+)", r)
             if not tm or len(vals) < 7:
                 continue
+            tid = int(tm.group(1))
+            if tid in table:  # The page renders desktop and mobile copies.
+                continue
             diff = vals[5]
-            out.append({
-                "team_id": int(tm.group(1)), "rank": rank,
+            table[tid] = {
+                "team_id": tid, "rank": rank,
                 "gp": to_int(vals[1]), "wins": to_int(vals[2]),
                 "losses": to_int(vals[3]), "forfeits": to_int(vals[4]),
                 "diff": None if diff in ("", " ") else to_int(diff),
                 "points": to_int(vals[6]),
-            })
-    # dedupe (page renders desktop + mobile copies)
-    seen, uniq = set(), []
-    for r in out:
-        if r["team_id"] in seen:
-            continue
-        seen.add(r["team_id"])
-        uniq.append(r)
-    return uniq
+            }
+    return {label: tuple(table.values()) for label, table in tables.items()}
+
+
+def parse_standings(html, group_name):
+    return [dict(row) for row in season_standings(html).get(standings_label(group_name), ())]
 
 
 def parse_leaderboards(html):
@@ -418,21 +422,20 @@ def match_venue(block):
     return None if name in VENUE_STATUS_LABELS else name
 
 
-def parse_schedule_season(html, group_label):
-    """Events from schedule.php?season_id=.. filtered by group label."""
-    out = []
+@lru_cache(maxsize=2)
+def season_schedule(html):
+    """Index fixtures and their raw row IDs once per shared season page."""
+    groups = defaultdict(list)
     for b in re.split(r"<li>\s*<div class=\"match-item", html)[1:]:
         sp = re.search(r"<span>([^<]+)</span>", b)
-        if not sp or sp.group(1) != group_label:
-            continue
         ev = re.search(r"event_id=(\d+)", b)
-        if not ev:
+        if not sp or not ev:
             continue
         dt = re.search(r"<p>(\d{4}-\d{2}-\d{2}) ([^<]+?) - ([^<]+?)</p>", b)
         left = re.search(r'r-side left" href="[^"]*team_id=(\d+)"', b)
         right = re.search(r'r-side right" href="[^"]*team_id=(\d+)"', b)
         nums = re.findall(r'<span class="[^"]*">(\d+)</span>\s*<span>-</span>\s*<span class="[^"]*">(\d+)</span>', b)
-        out.append({
+        groups[sp.group(1).strip()].append({
             "event_id": int(ev.group(1)),
             "date": dt.group(1) if dt else None,
             "start": dt.group(2) if dt else None,
@@ -446,7 +449,12 @@ def parse_schedule_season(html, group_label):
             # would otherwise have no court to show anywhere in the dashboard.
             "venue": match_venue(b),
         })
-    return out
+    return groups, schedule_row_ids(html)
+
+
+def parse_schedule_season(html, group_label):
+    groups, _ = season_schedule(html)
+    return [dict(row) for row in groups.get(group_label, ())]
 
 
 def parse_team_page(html, season_id, team_id):
@@ -841,7 +849,7 @@ class DivisionPageError(ScrapeError):
 
 
 class InvalidSourcePage(ScrapeError):
-    """An HTTP response did not contain recognizable source HTML."""
+    """A source page was missing or did not contain recognizable HTML."""
 
 
 def division_page(cache, url, marker=None, max_age=None):
@@ -859,14 +867,20 @@ def require_page(html, label, marker=None):
         raise InvalidSourcePage(f"Incomplete or unrecognized source page: {label}")
 
 
-def require_schedule_rows(html, group_name, rows):
-    """A changed row class must not turn a populated schedule into an empty set."""
-    expected = set()
+def schedule_row_ids(html):
+    expected = defaultdict(set)
     for block in re.findall(r'<li\b[^>]*>(.*?)</li>', html, re.S):
         match = re.search(r'event_id=(\d+)', block)
         label = re.search(r"<span>([^<]+)</span>", block)
-        if match and label and label.group(1).strip() == group_name:
-            expected.add(int(match.group(1)))
+        if match and label:
+            expected[label.group(1).strip()].add(int(match.group(1)))
+    return expected
+
+
+def require_schedule_rows(html, group_name, rows, *, expected=None):
+    """A changed row class must not turn a populated schedule into an empty set."""
+    if expected is None:
+        expected = schedule_row_ids(html).get(group_name, set())
     parsed = {row["event_id"] for row in rows if row.get("group", group_name) == group_name}
     if expected != parsed:
         raise ScrapeError(f"Incomplete schedule rows for {group_name}")
@@ -914,8 +928,8 @@ def scrape_group(cache, store, season_id, group_id, incremental=False):
     standings_html = cache.get(f"{BASE}division.php?season_id={season_id}")
     require_page(standings_html, "season standings", r'<h3[^>]*>.*?分組表')
     standings = parse_standings(standings_html, group_name)
-    if teams and not standings:
-        raise ScrapeError(f"Missing standings for {group_name}")
+    if {tid for tid, _ in teams} != {row["team_id"] for row in standings}:
+        raise DivisionPageError(division_url, f"Team list and standings disagree for {group_name}")
     store.conn.execute("DELETE FROM standings WHERE season_id=? AND group_id=?", (season_id, group_id))
     for row in standings:
         store.upsert_standings({**row, "season_id": season_id, "group_id": group_id})
@@ -944,8 +958,10 @@ def scrape_group(cache, store, season_id, group_id, incremental=False):
 
     schedule_html = cache.get(f"{BASE}schedule.php?season_id={season_id}")
     require_page(schedule_html, "season schedule", r'<div class="widget kopa-match-list-widget schedule-table">')
-    season_events = parse_schedule_season(schedule_html, group_name)
-    require_schedule_rows(schedule_html, group_name, season_events)
+    schedule_groups, expected_ids = season_schedule(schedule_html)
+    season_events = schedule_groups.get(group_name, ())
+    require_schedule_rows(schedule_html, group_name, season_events,
+                          expected=expected_ids.get(group_name, set()))
     events = {r["event_id"]: r for r in season_events}
     dirty_teams = {tid for tid, _ in teams if tid not in old_teams} | changed_board_teams
     for eid, home, away in store.conn.execute(

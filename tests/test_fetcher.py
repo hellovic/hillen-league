@@ -1,6 +1,7 @@
 import gzip
 from email.message import Message
 from pathlib import Path
+import ssl
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -38,6 +39,12 @@ class FetcherTests(unittest.TestCase):
         self.assertEqual('"source-v1"', self.fetcher._request.call_args.args[1]["If-None-Match"])
         self.assertEqual(1, self.fetcher.revalidations)
 
+    def test_missing_intermediate_keeps_tls_verification_enabled(self):
+        with patch.object(scraper.urllib.request, "urlopen", side_effect=OSError("offline")):
+            ctx = self.fetcher._ssl_context()
+        self.assertTrue(ctx.check_hostname)
+        self.assertEqual(ssl.CERT_REQUIRED, ctx.verify_mode)
+
     def test_forced_refetch_bypasses_memory_and_http_validators(self):
         url = scraper.BASE + "scores.php?event_id=1"
         self.fetcher._request = Mock(return_value=(200, headers(ETag='"cached"'), PAGE.encode()))
@@ -54,6 +61,14 @@ class FetcherTests(unittest.TestCase):
             self.fetcher.get(scraper.BASE + "division.php")
         self.assertEqual(1, self.fetcher._request.call_count)
         self.assertFalse(self.fetcher.responses)
+
+    def test_missing_detail_page_flows_through_division_fallback(self):
+        url = scraper.BASE + "scores.php?event_id=1"
+        self.fetcher._request = Mock(return_value=(404, headers(), b""))
+        with self.assertRaises(scraper.DivisionPageError) as caught:
+            scraper.division_page(self.fetcher, url)
+        self.assertEqual(url, caught.exception.url)
+        self.assertEqual(1, self.fetcher._request.call_count)
 
     def test_rate_limit_respects_retry_after(self):
         self.fetcher._request = Mock(side_effect=[(429, headers(Retry_After="7"), b""), (200, headers(), PAGE.encode())])

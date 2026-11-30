@@ -14,9 +14,9 @@
 # What it does:
 #   1. snapshots the current games state (refresh_diff.py snapshot)
 #   2. refreshes all active groups in one validated, incremental batch
-#   3. promotes the staged database only after validation succeeds
-#   4. prints the diff (new / updated / removed games) vs the snapshot
-#   5. rebuilds the static docs/ export for GitHub Pages
+#   3. builds and verifies the static docs/ export from the staged database
+#   4. promotes the staged database after the export passes
+#   5. prints the diff (new / updated / removed games) vs the snapshot
 #   6. appends a dated line (+ change summary) to CHANGELOG.md
 #   7. commits everything and pushes to origin/main
 #
@@ -28,17 +28,21 @@ cd "$(dirname "$0")"
 PUSH=1
 REFRESH=1
 VERIFY_MODE=""
-SNAPSHOT=".refresh_snapshot.json"
+INSTALL_DASHBOARD=0
+DB="hillen_league.db"
+EXPORT_DB="$DB"
 for arg in "$@"; do
   case "$arg" in
     --no-push)    PUSH=0 ;;
     --no-refresh) REFRESH=0 ;;
     --refresh-smoke) VERIFY_MODE=--refresh-smoke ;;
+    --install-dashboard) INSTALL_DASHBOARD=1 ;;
     -h|--help)
-      echo "Usage: $0 [--no-push] [--no-refresh] [--refresh-smoke]"
+      echo "Usage: $0 [--no-push] [--no-refresh] [--refresh-smoke] [--install-dashboard]"
       echo "  --no-push     commit locally but do not push to GitHub"
       echo "  --no-refresh  skip the live-site scrape; only export/commit/push"
       echo "  --refresh-smoke  run the shorter browser check on the export"
+      echo "  --install-dashboard  install Node dependencies only when a build is needed"
       exit 0 ;;
     *) echo "unknown option: $arg (see --help)"; exit 2 ;;
   esac
@@ -46,17 +50,16 @@ done
 
 echo "==> Hillen League refresh $(date '+%Y-%m-%d %H:%M')"
 
-# snapshot the current state so we can report what changed
-if [ "$REFRESH" = "1" ]; then
-  echo "==> snapshotting current games state"
-  python3 refresh_diff.py snapshot "$SNAPSHOT" || echo "!! could not snapshot — continuing"
-fi
-
 # One staged, validated batch shares fresh season pages across all groups.
 if [ "$REFRESH" = "1" ]; then
-  RESULT=$(mktemp)
-  trap 'rm -f "$RESULT"' EXIT
-  python3 scraper.py --active --incremental --result-file "$RESULT"
+  work_dir=$(mktemp -d .hillen-refresh-XXXXXXXX)
+  trap 'rm -rf "$work_dir"' EXIT
+  RESULT="$work_dir/result.json"
+  SNAPSHOT="$work_dir/before.json"
+  EXPORT_DB="$work_dir/$DB"
+  cp -p -- "$DB" "$EXPORT_DB"
+  python3 refresh_diff.py snapshot "$SNAPSHOT"
+  python3 scraper.py --active --incremental --db "$EXPORT_DB" --result-file "$RESULT"
   CONTENT_CHANGED=$(python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1]))["changed"]))' "$RESULT")
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     python3 - "$RESULT" >> "$GITHUB_STEP_SUMMARY" <<'PY'
@@ -92,16 +95,19 @@ if [ "$REFRESH" = "1" ] && [ "$CONTENT_CHANGED" = "0" ]; then
   if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "changed=false" >> "$GITHUB_OUTPUT"; fi
   exit 0
 fi
-if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
-
+if [ "$INSTALL_DASHBOARD" = "1" ]; then
+  npm ci --prefix react-dashboard
+fi
 echo "==> exporting static site to docs/"
-python3 server.py --export docs
+python3 server.py --db "$EXPORT_DB" --export docs
 bash scripts/verify_export.sh docs "$VERIFY_MODE"
 
 REFRESH_SUMMARY=""
 if [ "$REFRESH" = "1" ]; then
+  mv -f -- "$EXPORT_DB" "$DB"
   REFRESH_SUMMARY="$(python3 refresh_diff.py diff "$SNAPSHOT" --summary 2>/dev/null || true)"
 fi
+if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
 export REFRESH_SUMMARY
 
 # 5. append a dated CHANGELOG line ONLY when the refresh actually changed data
@@ -144,10 +150,7 @@ if git diff --quiet -- hillen_league.db CHANGELOG.md && git diff --cached --quie
   fi
   exit 0
 fi
-# Explicit paths only: `git add -A` would also stage the untracked
-# design/ screenshots and UX brief.
-git add -- hillen_league.db CHANGELOG.md
-git commit -m "Refresh data from live site ($(date +%Y-%m-%d))"
+git commit --only -m "Refresh data from live site ($(date +%Y-%m-%d))" -- "$DB" CHANGELOG.md
 if [ "$PUSH" = "1" ]; then
   # HEAD:main works both locally (on main) and on GitHub Actions (detached HEAD)
   git push origin HEAD:main
