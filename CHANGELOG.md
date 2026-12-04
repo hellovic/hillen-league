@@ -4,6 +4,7 @@ All notable changes to the Hillen League database, scraper, and dashboard.
 Format follows deployed versions; each entry lists the user-visible changes.
 
 ## [v5.7] — 2026-11-06 — Boys divisions and lighter frontend
+- Data refresh 2026-12-04: 387 games, 8357 box-score rows (seasons 31, 32, 33). 0 new, 0 updated, 0 removed, 387 unchanged.
 - Data refresh 2026-12-02: 387 games, 8357 box-score rows (seasons 31, 32, 33). 0 new, 5 updated, 0 removed, 382 unchanged.
 - Data refresh 2026-12-01: 352 games, 8261 box-score rows (seasons 31, 32, 33). 0 new, 0 updated, 0 removed, 352 unchanged.
 - Data refresh 2026-11-30: 352 games, 8261 box-score rows (seasons 31, 32, 33). 0 new, 0 updated, 0 removed, 352 unchanged.
