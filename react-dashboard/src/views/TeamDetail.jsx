@@ -1,3 +1,4 @@
+import { RosterContribution } from "../components/StatHighlights.jsx";
 import { useLocale } from "../locale.jsx";
 import { useEffect, useState } from "react";
 import { api } from "../data.js";
@@ -209,6 +210,7 @@ export default function TeamDetail({ ctx, id, onAdoptContext }) {
         </div>
       </div>
 
+      <RosterContribution key={id} players={[...statsById.values()]} />
       <div className="card">
         <h3>{tr("Scoring by game")} <span className="cn">{tr("green = scored · red = conceded · W/L in label")}</span></h3>
         <div className="chart-box">

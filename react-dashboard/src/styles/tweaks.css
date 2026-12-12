@@ -693,3 +693,95 @@ body.orange .chart-fit {
   opacity: .6;
   z-index: -1;
 }
+
+.stat-share {
+  display: flex;
+  overflow: hidden;
+  border-radius: 6px;
+  height: 8px;
+  background: var(--line);
+}
+.stat-share > span { flex-basis: 0; background: var(--line); }
+.quarter-home > span:first-child, .quarter-away > span:last-child,
+.contribution-share > span:first-child { background: var(--accent); }
+.home-won > span:first-child, .away-won > span:last-child { background: var(--good); }
+.home-won > span:last-child, .away-won > span:first-child { background: var(--bad); }
+.quarter-winner-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 62px), 1fr));
+  gap: 8px;
+  text-align: center;
+}
+.quarter-winner-grid > div {
+  display: grid;
+  align-content: space-between;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.quarter-winner-grid > div > span { font-size: .8rem; }
+.game-difference-teams {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.game-difference-teams > b { overflow-wrap: anywhere; }
+.game-difference {
+  display: grid;
+  grid-template-columns: 3ch minmax(0, 1fr) 3ch;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  padding-block: 8px;
+  border-top: 1px solid var(--line);
+}
+.game-difference .stat-share { margin-top: 4px; }
+.scoring-mix .stat-share { height: 20px; }
+.scoring-share > span:nth-child(1), .scoring-mix li:nth-child(1) i { background: var(--accent); }
+.scoring-share > span:nth-child(2), .scoring-mix li:nth-child(2) i { background: var(--bad); }
+.scoring-share > span:nth-child(3), .scoring-mix li:nth-child(3) i {
+  background: repeating-linear-gradient(135deg, var(--muted) 0 3px, var(--line) 3px 6px);
+}
+.scoring-mix ul, .roster-contribution ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.scoring-mix ul { display: flex; gap: 12px; flex-wrap: wrap; }
+.scoring-mix i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-inline-end: 5px;
+}
+.player-result-splits h4 small { font-weight: 400; margin-inline-start: 4px; }
+.contribution-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.contribution-heading h3 { margin-block: 0; }
+.contribution-heading button {
+  min-height: 44px;
+  padding-inline: 9px;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.contribution-heading button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #111213;
+}
+.roster-contribution li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(40px, 1.4fr) 4ch;
+  align-items: center;
+  gap: 10px;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+.roster-contribution li small { display: block; }

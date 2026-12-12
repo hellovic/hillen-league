@@ -1,3 +1,4 @@
+import { PlayerResultSplits, ScoringMix } from "../components/StatHighlights.jsx";
 import { useLocale } from "../locale.jsx";
 import { useEffect } from "react";
 import { api, groupName } from "../data.js";
@@ -213,6 +214,7 @@ export default function PlayerDetail({ ctx, id }) {
               <dt>{tr("Fast-break / blk-against")}</dt><dd className="mono">{p.fb} / {p.ba}</dd>
               <dt>+/-</dt><dd className="mono">{signed(p.plus_minus)}</dd>
             </dl>
+            <PlayerResultSplits games={p.games} />
           </details>
         </div>
         <div className="player-side">
@@ -227,6 +229,7 @@ export default function PlayerDetail({ ctx, id }) {
             <div className="q"><b>{(p.eff / Math.max(p.gp, 1)).toFixed(1)}</b><span>EFF</span></div>
           </div>
         </div>
+        <ScoringMix player={p} />
         <div className="card player-radar">
           <h3>{tr("vs group average")} <span className="cn">{tr("per game")}</span></h3>
           <ul className="player-radar-legend" aria-hidden="true">

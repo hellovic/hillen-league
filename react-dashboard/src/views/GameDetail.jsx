@@ -1,3 +1,4 @@
+import { GameHighlights } from "../components/StatHighlights.jsx";
 import { useLocale } from "../locale.jsx";
 import { useEffect, useState } from "react";
 import { api } from "../data.js";
@@ -359,6 +360,7 @@ export default function GameDetail({ ctx, id, onAdoptContext }) {
       </div>
 
       {g.status === "completed" && <GameVideo key={id} videos={g.videos} />}
+      {g.status === "completed" && <GameHighlights game={g} home={homeQuarters} away={awayQuarters} periods={margins.length} boxOf={boxOf} />}
       {g.status === "completed" ? bestTable : null}
       {g.status === "completed" ? teamBoxCard(g.home_team_id) : null}
       {g.status === "completed" ? teamBoxCard(g.away_team_id) : null}
