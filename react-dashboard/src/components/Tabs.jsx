@@ -10,6 +10,7 @@ const TABS = [
   ["leaders", "Leaders"],
   ["compare", "Compare"],
   ["player-story", "Story"],
+  ["box-score-hero", "Box Score Hero"],
   ["arcade", "Shootout"],
 ];
 

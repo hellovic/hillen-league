@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../data.js";
 import { useLocale } from "../locale.jsx";
-import { setTitle, sortByKickoff } from "../utils.js";
+import { contextHash, setTitle, sortByKickoff } from "../utils.js";
 import { drawCourt, rim, spots } from "../arcade/court.js";
 import "../styles/arcade.css";
 
@@ -178,6 +178,7 @@ export default function ArcadeView({ ctx }) {
       {game && <p className="arcade-original">
         <a href={`#/games/${game.event_id}`}>{tr("View original box score")} ↗</a>
       </p>}
+      <p className="arcade-original"><a href={contextHash("box-score-hero", ctx)}>{tr("Play Box Score Hero")} ↗</a></p>
     </section>
   );
 }

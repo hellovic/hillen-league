@@ -105,6 +105,18 @@ export async function loadRouteData(parts, ctx) {
   }));
 }
 
+// A game detail request loads its entire division's detail file. The same
+// cache serves the quiz and the original game/player pages.
+export async function loadGameBoxes(ctx) {
+  const keys = api("games", ctx)
+    .filter((game) => game.status === "completed" && Number.isInteger(game.home_score) &&
+      Number.isInteger(game.away_score) && /^\d{4}-\d{2}-\d{2}$/.test(game.game_date))
+    .map((game) => ({ id: game.event_id, key: apiKey(`games/${game.event_id}`, ctx) }));
+  const sample = keys.find(({ key }) => !owns(RAW, key) && fileFor(key));
+  if (sample) await loadRouteData(["games", String(sample.id)], ctx);
+  return keys.map(({ key }) => RAW[key]).filter((game) => Array.isArray(game?.box) && game.box.length);
+}
+
 export function groupAgeKey(name) {
   const m = String(name || "").match(/U(\d+)([A-Za-z]?)/);
   return m ? [+m[1], m[2] || ""] : [999, String(name || "")];

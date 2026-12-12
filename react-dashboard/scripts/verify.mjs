@@ -1564,6 +1564,53 @@ check("shootout scores makes and misses and completes a five-shot round", await 
 await evaluate(`${shootButton}.click()`);
 check("replaying starts a fresh round", await evaluate(`${shootButton}.textContent === "Shoot" && +document.querySelector("[data-arcade-score]").textContent === 0`));
 
+// Box Score Hero uses the selected division's real game and player details.
+await open("/games?season=33&group=16");
+await evaluate(`document.querySelector('a[href="#/box-score-hero?season=33&group=16"]').click()`);
+await waitFor('!!document.querySelector(".hero-challenge-ready button")', "mobile box score challenge");
+await evaluate('document.querySelector(".hero-challenge-ready button").click()');
+await waitFor('document.querySelectorAll(".hero-challenge-answers button").length === 4', "four recorded players");
+await evaluate('document.querySelector(".hero-challenge-hint").click()');
+await evaluate('document.querySelector(".hero-challenge-hint").click()');
+await evaluate(`(() => {
+  const teamClue = document.querySelector(".hero-challenge-team").textContent;
+  const candidates = [...document.querySelectorAll(".hero-challenge-answers button")];
+  const match = candidates.find(button => {
+    const option = button.querySelector("small:last-child").textContent.split(" · #");
+    return option.length === 2 && teamClue === "Team: " + option[0] + " · Jersey #" + option[1];
+  });
+  match.click();
+})()`);
+check("both optional hints identify a real player and award one point", await evaluate(`(() => {
+  const reveal = document.querySelector(".hero-challenge-result");
+  const gameId = reveal.querySelector('a[href^="#/games/"]').hash.match(/games\\/(\\d+)/)[1];
+  const playerId = reveal.querySelector('a[href^="#/players/"]').hash.match(/players\\/(\\d+)/)[1];
+  const game = window.LEAGUE_DATA["33/16/games/" + gameId];
+  const player = game.box.find((row) => row.player_id === +playerId);
+  const season = window.LEAGUE_DATA["33/16/players"].find((row) => row.player_id === +playerId);
+  const averages = document.querySelector('.hero-challenge-answers button[data-outcome="correct"] small').textContent;
+  const shown = [...document.querySelectorAll(".hero-challenge-stats dd")].map((cell) => +cell.textContent);
+  return reveal.querySelector("strong").textContent === "Correct · +1" &&
+    averages === [season.ppg, season.rpg, season.apg].map((value, i) => Number(value).toFixed(1) + " " + ["PPG", "RPG", "APG"][i]).join(" · ") &&
+    shown.join(",") === [player.pts, player.tot_reb, player.ast, player.stl, player.blk].join(",") &&
+    document.documentElement.scrollWidth <= 321;
+})()`));
+const quizGames = [];
+for (let round = 0; round < 5; round++) {
+  if (round > 0) await evaluate('document.querySelector(".hero-challenge-answers button").click()');
+  quizGames.push(await evaluate(`document.querySelector('.hero-challenge-result a[href^="#/games/"]').hash`));
+  await evaluate('document.querySelector(".hero-challenge-feedback .hero-challenge-action").click()');
+}
+check("quiz spans five different real games and offers a fresh session", new Set(quizGames).size === 5 &&
+  await evaluate('document.querySelector(".hero-challenge-complete small").textContent.trim() === "/ 15"'));
+await evaluate('document.querySelector(".hero-challenge-complete button").click()');
+check("quiz replay resets clues, score and streak", await evaluate(`(() => {
+  const hud = document.querySelector(".hero-challenge-hud");
+  return hud.firstElementChild.textContent === "Round 1 of 5" &&
+    [...hud.querySelectorAll("strong")].every((number) => number.textContent === "0") &&
+    document.querySelector(".hero-challenge-hint").textContent === "Reveal team (−1 pt)";
+})()`));
+
 check("no uncaught page exceptions", pageErrors.length === 0, pageErrors.join(" | ").slice(0, 400));
 
 await close();

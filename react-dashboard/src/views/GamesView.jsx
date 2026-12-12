@@ -60,6 +60,7 @@ export default function GamesView({ ctx }) {
             {tr("{fixtures} fixtures · {games} played", { fixtures: games.length, games: resolved.length })}
             {skipped.length ? ` · ${tr("{count} skipped", { count: skipped.length })}` : ""}
           </div>
+          <a href={contextHash("box-score-hero", ctx)}>{tr("Play Box Score Hero")} ↗</a>
           <a href={contextHash("arcade", ctx)}>{tr("Play Shootout")} ↗</a>
           <CsvButton onDownload={downloadCsv} />
         </div>
