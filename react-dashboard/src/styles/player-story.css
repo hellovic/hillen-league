@@ -217,7 +217,7 @@
 }
 .story-squad > span + span, .story-directory-link > span + span { min-width: 0; }
 .story-squad strong, .story-directory-link strong, .story-team-production strong { display: block; font-size: 12px; }
-.story-squad small, .story-directory-link small, .story-team-production small, .story-log small {
+.story-squad small, .story-directory-link small, .story-team-production small, :is(.story-log, .story-mosaic-season) small {
   display: block;
   color: var(--muted);
   font-size: 11px;
@@ -314,12 +314,12 @@
 }
 .story-ppg { text-align: right; }
 .story-ppg strong { color: var(--story-secondary); font: 650 20px/1 var(--display); }
-.story-log, .story-game-row {
+.story-log, .story-mosaic-season, .story-game-row {
   background: var(--bg2);
   border: 1px solid var(--line);
   border-radius: 8px;
 }
-.story-log summary, .story-game-row summary {
+:is(.story-log, .story-mosaic-season, .story-game-row) summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -329,8 +329,8 @@
   cursor: pointer;
   list-style: none;
 }
-.story-log summary::-webkit-details-marker { display: none; }
-.story-log summary::after {
+:is(.story-log, .story-mosaic-season) summary::-webkit-details-marker { display: none; }
+:is(.story-log, .story-mosaic-season) summary::after {
   content: "";
   flex: none;
   width: 7px;
@@ -340,9 +340,59 @@
   transform: rotate(45deg);
   margin: -3px 4px 0 1px;
 }
-.story-log details[open] > summary::after, .story-log[open] > summary::after { transform: rotate(225deg); margin-top: 3px; }
-.story-log > summary strong { font: 650 14px var(--display); text-transform: uppercase; }
+.story-log details[open] > summary::after, :is(.story-log, .story-mosaic-season)[open] > summary::after { transform: rotate(225deg); margin-top: 3px; }
+:is(.story-log, .story-mosaic-season) > summary strong { font: 650 14px var(--display); text-transform: uppercase; }
 .story-log > summary .story-tag { margin-left: auto; }
+.story-mosaic { display: grid; gap: 8px; }
+.story-mosaic .story-section-title { white-space: normal; }
+.story-mosaic-options {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg2);
+}
+.story-mosaic-options button {
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.story-mosaic-options button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--card);
+}
+.story-mosaic-season[open] { border-color: var(--accent); }
+.story-mosaic-season > summary > .story-muted { margin-left: auto; text-align: right; }
+.story-mosaic-bands {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 0 6px 6px;
+  text-align: center;
+}
+.story-mosaic-bands > div {
+  padding: 7px 2px;
+  border-radius: 6px;
+  color: #222;
+  background: #ffbe98;
+  font-variant-numeric: tabular-nums;
+}
+.story-mosaic-bands > div:first-child { background: var(--card2); color: var(--text); }
+.story-mosaic-bands > div:nth-child(3) { background: #ffa768; }
+.story-mosaic-bands > div:nth-child(4) { background: #ff8849; }
+.story-mosaic-bands dt, .story-mosaic-bands dd small { font-size: 11px; }
+.story-mosaic-bands dd strong { display: block; font: 750 22px/1.15 var(--display); }
+.story-mosaic-bands dd small { color: inherit; }
 .story-log-rows { display: grid; gap: 5px; padding: 0 6px 6px; }
 .story-game-row { background: var(--card); }
 .story-game-row strong { font-size: 12px; }
