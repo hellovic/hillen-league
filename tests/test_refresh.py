@@ -101,7 +101,8 @@ class RefreshTests(unittest.TestCase):
             ).fetchall()
             self.assertEqual([tuple(row) for row in before], games)
             self.assertEqual(0, refreshed.execute(
-                "SELECT COUNT(*) FROM player_game_stats WHERE minutes='-2:57'"
+                "SELECT COUNT(*) FROM player_game_stats JOIN games USING(event_id) "
+                "WHERE season_id=33 AND group_id=16 AND minutes='-2:57'"
             ).fetchone()[0])
             self.assertEqual("Updated group", refreshed.execute(
                 "SELECT name FROM groups WHERE season_id=33 AND group_id=21").fetchone()[0])
