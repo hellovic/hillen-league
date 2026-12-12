@@ -319,6 +319,66 @@ function ScoringTrajectory({ chapters }) {
   );
 }
 
+const POINT_BANDS = ["0 pts", "1–9 pts", "10–19 pts", "20+ pts"];
+
+function CareerPointMosaic({ chapters }) {
+  const tr = useT();
+  const [metric, setMetric] = useState("games");
+  const seasons = chapters.flatMap((chapter) => {
+    const bands = POINT_BANDS.map(() => ({ games: 0, points: 0 }));
+    let scoredGames = 0;
+    let points = 0;
+    for (const game of chapter.games) {
+      const score = game.pts;
+      if (!Number.isInteger(score) || score < 0) continue;
+      const band = bands[score === 0 ? 0 : score < 10 ? 1 : score < 20 ? 2 : 3];
+      band.games++;
+      band.points += score;
+      scoredGames++;
+      points += score;
+    }
+    return scoredGames ? [{ ...chapter, bands, scoredGames, points }] : [];
+  });
+  if (!seasons.length) return null;
+  const missing = chapters.reduce((sum, chapter) => sum + chapter.games.length, 0)
+    - seasons.reduce((sum, chapter) => sum + chapter.scoredGames, 0);
+  return (
+    <section className="story-card story-mosaic" aria-labelledby="story-mosaic-title">
+      <SectionTitle id="story-mosaic-title" title={tr("Career point mosaic")} tag={tr("By season")} />
+      <p className="story-muted">{tr("See how many games and points fall into each scoring band.")}</p>
+      <div className="story-mosaic-options" role="group" aria-label={tr("Scoring band measure")}>
+        {[["games", "Games"], ["points", "Points"]].map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={metric === value} onClick={() => setMetric(value)}>
+            {tr(label)}
+          </button>
+        ))}
+      </div>
+      {seasons.map((season, index) => {
+        const total = metric === "games" ? season.scoredGames : season.points;
+        const names = season.teams.filter((team) => team.gp > 0).map((team) => team.name);
+        return (
+          <details className="story-mosaic-season" name="story-mosaic-season"
+            key={season.season} open={index === seasons.length - 1}>
+            <summary>
+              <span><strong>{tr("Season {season}", season)}</strong>{names.length > 0 && <small>{names.join(" / ")}</small>}</span>
+              <span className="story-muted">{gameCount(tr, season.scoredGames)} · {tr("{count} pts", { count: season.points })}</span>
+            </summary>
+            <dl className="story-mosaic-bands">
+              {season.bands.map((band, i) => (
+                <div key={POINT_BANDS[i]}>
+                  <dt>{tr(POINT_BANDS[i])}</dt>
+                  <dd><strong>{band[metric]}</strong><small>{total ? pct1(band[metric] / total * 100) : "—"}</small></dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        );
+      })}
+      {missing > 0 && <p className="story-muted">{tr("Games without recorded points are excluded.")}</p>}
+    </section>
+  );
+}
+
 function Chronicles({ chapters }) {
   const tr = useT();
   return (
@@ -375,6 +435,7 @@ export default function PlayerStory({ story, ctx }) {
       <div className="story-layout">
         <div className="story-intro">
           <Profile story={story} />
+          <CareerPointMosaic key={story.id} chapters={story.chapters} />
           <Squads chapters={story.chapters} />
         </div>
         <Moments first={story.first} best={story.best} />
