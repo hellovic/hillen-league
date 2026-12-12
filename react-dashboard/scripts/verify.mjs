@@ -1520,6 +1520,50 @@ check("records can switch to assists", await evaluate('document.querySelector(".
 await evaluate('document.querySelector(".leaders-mode button").click()');
 check("records can return to the season leaderboards", await evaluate('!!document.querySelector(".leader-jump")'));
 
+// The shootout starts from a recorded score, then keeps its own round state.
+await open("/games?season=33&group=16");
+await evaluate(`document.querySelector('a[href="#/arcade?season=33&group=16"]').click()`);
+await waitFor('!!document.querySelector(".arcade-action")', "mobile shootout");
+check("shootout opens from mobile Games with the original league score", await evaluate(`(() => {
+  const select = document.querySelector(".arcade-picker select");
+  const game = window.LEAGUE_DATA["33/16/games"].find((g) => g.event_id === +select.value);
+  const board = [...document.querySelectorAll(".arcade-scoreboard strong")].map((cell) => +cell.textContent);
+  return game?.status === "completed" &&
+    board[0] === Math.min(game.home_score, game.away_score) &&
+    board[1] === Math.max(game.home_score, game.away_score) + 1 &&
+    board[2] === board[1] - 1 &&
+    document.querySelector(".arcade-original a").hash === "#/games/" + game.event_id &&
+    document.documentElement.scrollWidth <= 321;
+})()`));
+
+await evaluate(`(() => {
+  const select = document.querySelector(".arcade-picker select");
+  select.value = "";
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+})()`);
+const shootButton = 'document.querySelector(".arcade-action")';
+await waitFor(`${shootButton}.textContent === "Start shootout" && +document.querySelector("[data-arcade-score]").textContent === 0`, "practice reset");
+for (let attempt = 0; attempt < 5; attempt++) {
+  await evaluate(`${shootButton}.click()`);
+  // Click in the same browser task that observes the marker, away from the zone edges.
+  await waitFor(`(() => {
+    const needle = document.querySelector(".arcade-needle");
+    const position = parseFloat(needle?.style.left);
+    const timed = ${attempt === 0} ? position < 20 : position > 46 && position < 54;
+    if (!timed) return false;
+    ${shootButton}.click();
+    return true;
+  })()`, "time the practice shot");
+  await waitFor(`${shootButton}.textContent === ${JSON.stringify(attempt === 4 ? "Play again" : "Next shot")}`, "complete the shot");
+}
+check("shootout scores makes and misses and completes a five-shot round", await evaluate(`(() => {
+  const results = [...document.querySelectorAll(".arcade-attempts li > span[aria-hidden]")].map((item) => item.textContent);
+  return results.join("") === "×✓✓✓✓" && +document.querySelector("[data-arcade-score]").textContent === 11 &&
+    document.querySelector(".arcade-status").textContent.includes("Target reached!");
+})()`));
+await evaluate(`${shootButton}.click()`);
+check("replaying starts a fresh round", await evaluate(`${shootButton}.textContent === "Shoot" && +document.querySelector("[data-arcade-score]").textContent === 0`));
+
 check("no uncaught page exceptions", pageErrors.length === 0, pageErrors.join(" | ").slice(0, 400));
 
 await close();

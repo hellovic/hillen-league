@@ -10,6 +10,7 @@ const TABS = [
   ["leaders", "Leaders"],
   ["compare", "Compare"],
   ["player-story", "Story"],
+  ["arcade", "Shootout"],
 ];
 
 export default function Tabs({ active, ctx }) {

@@ -1,0 +1,206 @@
+.arcade {
+  max-width: 1000px;
+  margin-inline: auto;
+}
+
+.arcade-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  flex-wrap: wrap;
+  margin-block: 1rem 1.3rem;
+}
+
+.arcade-heading h2 {
+  margin: .15em 0;
+  font-size: clamp(2.1rem, 6vw, 4rem);
+  line-height: 1;
+  letter-spacing: -.065em;
+}
+
+.arcade-heading p,
+.arcade-original {
+  margin-block: .45rem 0;
+}
+
+.arcade-picker {
+  display: grid;
+  gap: .35rem;
+  width: min(100%, 22rem);
+  font-size: .86rem;
+  font-weight: 700;
+}
+
+.arcade-picker select {
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
+  border: 1px solid #687381;
+  border-radius: 8px;
+  padding-inline: .6rem;
+}
+
+.arcade-console {
+  color-scheme: dark;
+  color: #fff2dc;
+  background: #131d2b;
+  border: 1px solid #3f4c60;
+  border-radius: 15px;
+  overflow: hidden;
+}
+
+.arcade-scoreboard {
+  display: flex;
+  justify-content: center;
+  background: #0e1724;
+}
+
+.arcade-scoreboard > div {
+  display: grid;
+  align-content: space-between;
+  text-align: center;
+  flex: 1 1 0;
+  min-width: 0;
+  gap: .25rem;
+  padding: .7rem .45rem;
+  overflow-wrap: anywhere;
+}
+
+.arcade-scoreboard > div + div {
+  border-inline-start: 1px solid #344458;
+}
+
+.arcade-scoreboard span {
+  color: #d1dceb;
+  font-size: clamp(.72rem, 2vw, .9rem);
+}
+
+.arcade-scoreboard strong {
+  font: 800 clamp(1.45rem, 4vw, 2.5rem)/1 ui-monospace, monospace;
+  color: #ffc477;
+}
+
+.arcade-scene {
+  position: relative;
+  background: #202e40;
+}
+
+.arcade-scene canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.arcade-attempts {
+  display: flex;
+  position: absolute;
+  top: clamp(.4rem, 1.8vw, 1rem);
+  left: 50%;
+  transform: translateX(-50%);
+  gap: .35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arcade-attempts li {
+  display: grid;
+  place-items: center;
+  width: clamp(1.35rem, 4vw, 2rem);
+  aspect-ratio: 1;
+  background: #141c29;
+  color: #dce2ed;
+  border: 1px solid #667489;
+  border-radius: 50%;
+  font: 700 .8rem ui-monospace, monospace;
+}
+
+.arcade-attempts li.current {
+  border-color: #ffc477;
+  color: #ffc477;
+}
+
+.arcade-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(9rem, auto);
+  align-items: end;
+  gap: .75rem;
+  padding: clamp(.75rem, 2.8vw, 1.4rem) clamp(.75rem, 3vw, 1.6rem) .6rem;
+}
+
+.arcade-status {
+  font-weight: 700;
+  margin-bottom: .45rem;
+}
+
+.arcade-meter {
+  position: relative;
+  height: 15px;
+  background: #334056;
+  border-radius: 4px;
+}
+
+.arcade-zone,
+.arcade-needle {
+  position: absolute;
+  height: 100%;
+}
+
+.arcade-zone {
+  background: repeating-linear-gradient(135deg, #96e1aa 0 5px, #6dc18b 5px 10px);
+  border-inline: 2px solid #dbffe1;
+}
+
+.arcade-needle {
+  left: 0;
+  inset-block: -4px;
+  height: auto;
+  width: 4px;
+  translate: -50% 0;
+  background: #fff;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #192238;
+}
+
+.arcade .arcade-action {
+  min-height: 48px;
+  padding: .65rem .9rem;
+  background: #ffc477;
+  color: #211508;
+  border: 0;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.arcade-action[aria-disabled="true"] {
+  opacity: .65;
+  cursor: default;
+}
+
+.arcade-action:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+
+.arcade-help {
+  margin: 0;
+  padding: .25rem clamp(.75rem, 3vw, 1.6rem) 1rem;
+  color: #c3cfe0;
+  font-size: .85rem;
+}
+
+.arcade-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+@media (max-width: 500px) {
+  .arcade-controls { grid-template-columns: 1fr; }
+}

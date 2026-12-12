@@ -18,6 +18,7 @@ const listViews = {
   players: () => import("./views/PlayersView.jsx"),
   games: () => import("./views/GamesView.jsx"),
   leaders: () => import("./views/LeadersView.jsx"),
+  arcade: () => import("./views/ArcadeView.jsx"),
   compare: () => import("./views/CompareView.jsx"),
   "player-story": () => import("./views/PlayerStory.jsx"),
 };
@@ -35,7 +36,7 @@ class ViewLoadError extends Error {}
  * `#/<view>[/<id>[/<id2>]][?season=&group=]`. Context (season + group) lives in
  * React state, so navigating within a view keeps the selection; explicit query
  * params in the URL adopt into that state. */
-const LIST_VIEWS = new Set(["standings", "teams", "players", "games", "leaders", "compare"]);
+const LIST_VIEWS = new Set(["standings", "teams", "players", "games", "leaders", "compare", "arcade"]);
 const TAB_FOR = { teams: "teams", players: "players", games: "games", compare: "compare" };
 
 function parseHash() {
@@ -290,6 +291,7 @@ export default function App() {
         return <RouteView ctx={ctx} type={parts[1]} a={+parts[2] || null} b={+parts[3] || null} />;
       case "standings":
         return <StandingsView ctx={ctx} />;
+      case "arcade":
       case "leaders":
         return <RouteView ctx={ctx} />;
       case "season":
