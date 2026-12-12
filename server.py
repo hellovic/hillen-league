@@ -440,6 +440,11 @@ def game_payload(conn, eid):
     game["quarters"] = query(conn, "game_quarters", (eid,))
     game["team_stats"] = query(conn, "game_team_stats", (eid,))
     game["box"] = query(conn, "game_box", (eid,))
+    # Existing snapshots can be served before their first scraper refresh.
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='game_videos'").fetchone():
+        game["videos"] = dict(conn.execute(
+            "SELECT quarter, youtube_id FROM game_videos WHERE event_id = ? ORDER BY quarter", (eid,)
+        ).fetchall())
     return game
 
 

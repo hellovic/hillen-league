@@ -521,13 +521,29 @@ def parse_team_page(html, season_id, team_id):
     return profile, roster, schedule
 
 
+def parse_game_videos(html):
+    """Read quarter clips from the same official result HTML as the box score."""
+    videos = {}
+    for pane in re.finditer(r'<div\b[^>]*\bclass="tab-pane[^"]*"[^>]*\bid="Q-([1-4])"[^>]*>', html):
+        quarter = pane[1]
+        block = extract_div_block(html, pane.start())
+        embed = re.search(
+            r'<iframe\b[^>]*\bsrc="https://www\.youtube(?:-nocookie)?\.com/embed/'
+            r'([A-Za-z0-9_-]{11})(?=[?"&#])',
+            block,
+        )
+        if embed:
+            videos[int(quarter)] = embed[1]
+    return videos
+
+
 def parse_scores_page(html, season_id, event_id):
     """Full game info + box scores from scores.php"""
     out = {"event_id": event_id, "season_id": season_id, "home_team_id": None,
            "away_team_id": None, "home_score": None, "away_score": None,
            "date": None, "start": None, "end": None, "group_name": None,
            "venue": None, "status": "scheduled",
-           "quarters": [], "team_stats": [], "box": []}
+           "quarters": [], "team_stats": [], "box": [], "videos": {}}
 
     hm = re.search(r'<div class="match-item list-item style10 completed-item">'
                    r'(.*?)(?:<div class="match-info">|<div class="widget kopa-charts-widget section-scores">)',
@@ -642,6 +658,8 @@ def parse_scores_page(html, season_id, event_id):
     # loser (Blaze Phoenix vs Dreams Team, event 19954)
     elif out["box"] and all((r.get("minutes") or "0:00") == "0:00" for r in out["box"]):
         out["status"] = "forfeit"
+    if out["status"] == "completed":
+        out["videos"] = parse_game_videos(html)
     return out
 
 
@@ -808,12 +826,14 @@ class Store:
              rec["player_id"], rec["team_id"], rec["games"], rec["total"], rec["avg"]))
 
     def clear_game_details(self, event_id):
-        for table in ("player_game_stats", "game_quarters", "game_team_stats"):
+        for table in ("player_game_stats", "game_quarters", "game_team_stats", "game_videos"):
             self.conn.execute(f"DELETE FROM {table} WHERE event_id=?", (event_id,))
 
     def replace_game(self, game):
         self.upsert_game(game)
         self.clear_game_details(game["event_id"])
+        self.conn.executemany("INSERT INTO game_videos VALUES (?, ?, ?)",
+                              ((game["event_id"], q, vid) for q, vid in game.get("videos", {}).items()))
         for q in game.get("quarters", []):
             self.upsert_quarters({**q, "event_id": game["event_id"]})
         for ts in game.get("team_stats", []):

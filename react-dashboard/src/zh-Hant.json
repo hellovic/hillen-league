@@ -1,4 +1,10 @@
 {
+  "Game video": "比賽影片",
+  "Game video isn’t available yet.": "暫未有比賽影片。",
+  "Video quarter": "影片節次",
+  "Play Q{quarter}": "播放第 {quarter} 節",
+  "Game video: Q{quarter}": "比賽影片：第 {quarter} 節",
+  "Video not yet available: {quarters}": "暫未有影片：{quarters}",
   "Hillen League": "驍籃聯賽",
   "Hillen League Dashboard": "驍籃聯賽數據平台",
   "League navigation": "聯賽導覽",

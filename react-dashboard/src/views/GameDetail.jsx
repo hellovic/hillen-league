@@ -5,6 +5,7 @@ import { csvDownload, hasResult, setTitle, signed } from "../utils.js";
 import { ShareButton } from "../components/Buttons.jsx";
 import MobileColumnsToggle from "../components/MobileColumnsToggle.jsx";
 import SortTable from "../components/SortTable.jsx";
+import GameVideo from "../components/GameVideo.jsx";
 import StatGuide from "../components/StatGuide.jsx";
 import { GUIDE_GROUPS } from "../glossary.js";
 import { ScoreMarginChart } from "../charts.jsx";
@@ -357,6 +358,7 @@ export default function GameDetail({ ctx, id, onAdoptContext }) {
         )}
       </div>
 
+      {g.status === "completed" && <GameVideo key={id} videos={g.videos} />}
       {g.status === "completed" ? bestTable : null}
       {g.status === "completed" ? teamBoxCard(g.home_team_id) : null}
       {g.status === "completed" ? teamBoxCard(g.away_team_id) : null}

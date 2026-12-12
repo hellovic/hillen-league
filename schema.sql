@@ -99,6 +99,13 @@ CREATE TABLE IF NOT EXISTS games (
 );
 
 -- Quarter-by-quarter scores per team
+CREATE TABLE IF NOT EXISTS game_videos (
+    event_id   INTEGER NOT NULL REFERENCES games(event_id) ON DELETE CASCADE,
+    quarter    INTEGER NOT NULL CHECK (quarter BETWEEN 1 AND 4),
+    youtube_id TEXT NOT NULL,
+    PRIMARY KEY (event_id, quarter)
+);
+
 CREATE TABLE IF NOT EXISTS game_quarters (
     event_id    INTEGER NOT NULL REFERENCES games(event_id),
     team_id     INTEGER NOT NULL REFERENCES teams(team_id),
