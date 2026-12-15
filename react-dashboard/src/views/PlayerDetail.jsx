@@ -1,3 +1,4 @@
+import { PlayerCard } from "../components/ShareCard.jsx";
 import { PlayerForm, PlayerResultSplits, ScoringMix } from "../components/StatHighlights.jsx";
 import { useLocale } from "../locale.jsx";
 import { useEffect } from "react";
@@ -178,6 +179,7 @@ export default function PlayerDetail({ ctx, id, profiles }) {
             <div className="q"><b>{p.reb}</b><span>REB</span></div>
             <div className="q"><b>{p.ast}</b><span>AST</span></div>
           </div>
+          <PlayerCard player={p} season={ctx.season} id={id} />
           <details className="season-totals-details" key={`${id}/${ctx.season}/${ctx.group}`}>
             <summary>{tr("Full stats")}</summary>
             <div className="qstrip season-totals-secondary">

@@ -281,8 +281,18 @@ const invalidSwing = await evaluate(`(() => {
   });
   raw[key.replace(/20708$/, "920708")] = withQuarter(920708, null);
   raw[key.replace(/20708$/, "920709")] = withQuarter(920709, game.quarters[0].q1 + 1);
+  raw[key.replace(/20708$/, "920710")] = {
+    ...game, event_id: 920710, status: "scheduled", game_date: "2027-01-02",
+    start_time: "07:00 PM", end_time: "08:00 PM", home_score: null, away_score: null,
+  };
   return [920708, 920709];
 })()`);
+await open("/games/920710");
+check("scheduled game exports a timed calendar file instead of a scorecard", await evaluate(`(() => {
+  const link = document.querySelector(".card-actions a[download]");
+  return link?.download === "hillen-920710.ics" && decodeURIComponent(link.href).includes("DTSTART:20270102T110000Z") &&
+    !document.querySelector(".preview-card");
+})()`));
 for (const id of invalidSwing) {
   await open(`/games/${id}`);
   check(`score margin omits ${id === 920708 ? "missing" : "inconsistent"} quarter scores`,
@@ -1500,12 +1510,21 @@ check("shooting breakdown shows three rates and counts at 320 px", await evaluat
 })()`));
 
 await open("/games/20863");
+async function checkCard(label, expected) {
+  await evaluate('document.querySelector(".preview-card").click()');
+  await waitFor('!!document.querySelector(".share-card[open] .download-card:enabled")', label + " PNG ready");
+  const summary = await evaluate('document.querySelector(".share-card canvas").getAttribute("aria-label")');
+  check(label + " contains the recorded statistics", summary.includes(expected), summary);
+  await evaluate('document.querySelector(".share-card .card-head button").click()');
+}
+await checkCard("Scorecard", "Arouse U13 · 47 · 永青U13 · 26");
 check("series uses the home perspective and scoped comparison", await evaluate(`
   document.querySelector(".game-series [aria-current] b").textContent === "W 47-26" &&
   document.querySelector(".game-series .row-link").hash.startsWith("#/compare/t/1595/1599?season=33&group=16")`));
 await open("/teams/1595");
 check("team form links to games", await evaluate(`!!document.querySelector('.team-form a[href="#/games/20863"]')`));
 await open("/players/15202?season=33&group=16");
+await checkCard("Player card", "PTS · 28");
 await evaluate(`document.querySelector(".form-picker button:nth-child(2)").click()`);
 await waitFor('document.querySelector(".form-picker button:nth-child(2)").ariaPressed === "true"', "rebound trend");
 check("rebound trend links to the right game", await evaluate(`document.querySelector('.form-values a[href="#/games/20863"] b').textContent === "7"`));

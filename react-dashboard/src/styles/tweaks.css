@@ -823,3 +823,19 @@ body.orange .chart-fit {
   border-top: 1px solid var(--line);
 }
 .game-series b { margin-left: auto; white-space: nowrap; }
+
+.share-card {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 14px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.share-card::backdrop { background: #050814cc; }
+.share-card canvas { display: block; width: 100%; height: auto; margin: 12px 0; }
+.share-card .csv-btn, .card-actions .csv-btn, .preview-card { min-height: 44px; }
+.share-card button + button { margin-left: 6px; }
+.card-actions { display: flex; justify-content: center; margin-top: 14px; }

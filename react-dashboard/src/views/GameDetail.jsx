@@ -1,3 +1,4 @@
+import { GameActions } from "../components/ShareCard.jsx";
 import { GameHighlights } from "../components/StatHighlights.jsx";
 import { useLocale } from "../locale.jsx";
 import { useEffect, useState } from "react";
@@ -366,6 +367,7 @@ export default function GameDetail({ ctx, id, onAdoptContext }) {
             {tr(g.status === "not_played" ? "Game not played (walkover / no result)." : "Scheduled — no result yet.")}
           </div>
         )}
+        <GameActions game={g} />
       </div>
 
       <section className="card game-series">
