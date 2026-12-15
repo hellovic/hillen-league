@@ -23,6 +23,7 @@ import "./styles/ux-standings.css";
 import "./styles/gender-switch.css";
 import "./styles/story-promo.css";
 
+import "./styles/my-teams.css";
 import App from "./App.jsx";
 import { LocaleProvider } from "./locale.jsx";
 import { initAnalytics } from "./analytics.js";

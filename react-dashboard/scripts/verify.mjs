@@ -1474,7 +1474,61 @@ check("shooting breakdown shows three rates and counts at 320 px", await evaluat
     stats.scrollWidth <= stats.clientWidth + 1;
 })()`));
 
+await open("/players/15202?season=33&group=16");
+await evaluate('document.querySelector(".follow-player").click()');
+await open("/season/33");
+await sess("Page.reload");
+await waitFor('!!document.querySelector(".profile-links > a")', "player favourite after reload");
+check("recent and favourite links preserve player scope", await evaluate(
+  '[...document.querySelectorAll(".profile-links a")].filter(a => a.hash === "#/players/15202?season=33&group=16").length === 2'
+));
+await evaluate('document.querySelector(".profile-links > a").click()');
+await waitFor('document.querySelector(".follow-player")?.getAttribute("aria-pressed") === "true"', "saved player");
+await evaluate('document.querySelector(".follow-player").click()');
+await open("/season/33");
+await evaluate('document.querySelector(".my-teams > button").click()');
+await waitFor('document.activeElement?.id === "my-teams-search"', "team finder opens with focus");
+await evaluate(`(() => {
+  const input = document.querySelector("#my-teams-search");
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, "Arouse");
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+})()`);
+const teamMatch = '.my-teams-search-result[href^="#/teams/1595?"]';
+await waitFor(`!!document.querySelector('${teamMatch}')`, "Arouse in the team finder");
+await evaluate(`document.querySelector('${teamMatch}').click()`);
+await waitFor('document.querySelector(".follow-team")?.getAttribute("aria-pressed") === "false"', "team follow action");
+await evaluate('document.querySelector(".follow-team").click()');
+check("team finder leads to a follow action that saves the team", await evaluate(
+  'document.querySelector(".follow-team").getAttribute("aria-pressed") === "true" && JSON.parse(localStorage.getItem("courtside-followed-teams"))[0].id === 1595'
+));
+await open("/season/33");
+await sess("Page.reload");
+await waitFor('!!document.querySelector(".my-teams-row")', "saved team after reload");
+check("saved team survives refresh and shows its game", await evaluate(`(() => {
+  const row = document.querySelector(".my-teams-row");
+  return row.href.includes("#/teams/1595?") && row.textContent.includes("Arouse U13") &&
+    /Latest result|Next game/.test(row.textContent);
+})()`));
+await evaluate('document.querySelector(".my-teams > .my-teams-heading button").click()');
+await evaluate('document.querySelector(".my-teams-managed-row button").click()');
+await waitFor('!!document.querySelector(".my-teams-undo")', "undo removal");
+check("Manage removes a saved team and Undo restores it", await evaluate(`(() => {
+  const dialog = document.querySelector(".my-teams-dialog");
+  const removed = dialog.open && !document.querySelector(".my-teams-row") && JSON.parse(localStorage.getItem("courtside-followed-teams")).length === 0;
+  dialog.querySelector(".my-teams-undo button").click();
+  return removed;
+})()`));
+await waitFor('!!document.querySelector(".my-teams-row") && !!document.querySelector(".my-teams-managed-row")', "saved team restored");
+await evaluate('document.querySelector(".my-teams-close").click(); document.querySelector(".my-teams-row").click()');
+await waitFor('document.querySelector(".follow-team")?.getAttribute("aria-pressed") === "true"', "saved team page");
+await evaluate('document.querySelector(".follow-team").click()');
+await open("/season/33");
+check("unfollowing from the team page returns My teams to its empty state", await evaluate(
+  '!document.querySelector(".my-teams-row") && !!document.querySelector(".my-teams > button")'
+));
+
 await open("/standings?season=33&group=16");
+
 await evaluate(`(() => {
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Hong_Kong", year: "numeric", month: "2-digit", day: "2-digit",

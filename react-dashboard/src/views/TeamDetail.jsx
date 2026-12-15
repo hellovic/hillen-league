@@ -47,7 +47,7 @@ const LEADER_COLS = [
   { key: "eff", label: "EFF", num: true, sortable: false },
 ];
 
-export default function TeamDetail({ ctx, id, onAdoptContext }) {
+export default function TeamDetail({ ctx, id, onAdoptContext, profiles, myTeams }) {
   const { t: tr, group, language } = useLocale();
   const palette = usePalette();
   const [allCols, setAllCols] = useState(false);
@@ -69,12 +69,19 @@ export default function TeamDetail({ ctx, id, onAdoptContext }) {
   }, [t && t.season_id, t && t.group_id, ctx.season, ctx.group]);
 
   useEffect(() => {
+    if (t && !t.error) profiles.visit({ kind: "teams", id: t.team_id, name: t.team_name, season: t.season_id, group: t.group_id });
     if (t) setTitle(t.team_name, group(t.group_name), tr("Season {season}", ctx));
-  }, [t && t.team_name, t && t.group_name, ctx.season, tr, group]);
+  }, [t?.team_id, t && t.team_name, t && t.group_name, ctx.season, tr, group]);
 
   if (err) return <div className="empty">{tr(err.message)}</div>;
   if (!t) return null;
   if (t.error) return <div className="empty">{tr(t.error)}</div>;
+
+  const following = myTeams.teams.some((team) => team.id === t.team_id);
+  const toggleFollow = () => {
+    if (following) myTeams.unfollow(t.team_id);
+    else myTeams.follow({ id: t.team_id, name: t.team_name, groupName: t.group_name || "" });
+  };
 
   const leaders = t.leaders.slice(0, 5);
   /* The roster payload only carries jersey + name; join the group player rows so
@@ -160,9 +167,12 @@ export default function TeamDetail({ ctx, id, onAdoptContext }) {
       <a className="back" href="#/teams">{tr("← Teams")}</a>
       <div className="view-head">
         <h2>{t.team_name}</h2>
-        <div className="toolbar detail-actions">
+        <div className="toolbar detail-actions team-detail-actions">
           <div className="sub">{group(t.group_name) || ""} · {tr("season {season}", ctx)}</div>
           <a className="csv-btn" href={`#/compare/t/${id}${contextQuery(ctx)}`}>{tr("⇄ Compare")}</a>
+          <button type="button" className="csv-btn follow-team" aria-pressed={following} onClick={toggleFollow}>
+            <span aria-hidden="true">{following ? "★" : "☆"}</span> {tr(following ? "Following" : "Follow team")}
+          </button>
           <ShareButton kind="teams" id={id} />
         </div>
       </div>

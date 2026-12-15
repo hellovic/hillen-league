@@ -4,6 +4,7 @@ import { contextHash, seasonHash } from "./utils.js";
 import { PALETTES, PaletteContext } from "./theme.jsx";
 import { useT } from "./locale.jsx";
 import { trackPageview } from "./analytics.js";
+import { useFollowedTeams, useProfiles } from "./useFollowedTeams.js";
 import Topbar from "./components/Topbar.jsx";
 import StoryPromo from "./components/StoryPromo.jsx";
 import Tabs from "./components/Tabs.jsx";
@@ -132,6 +133,8 @@ export default function App() {
   const [route, setRoute] = useState(parseHash);
   const [ctx, setCtx] = useState(initialCtx);
   const [theme, setTheme] = useState(initialTheme);
+  const profiles = useProfiles();
+  const myTeams = useFollowedTeams();
 
   const [dataVersion, setDataVersion] = useState(0);
   const [dataError, setDataError] = useState(null);
@@ -281,9 +284,9 @@ export default function App() {
     if (!routeReady) return <div className="empty" role="status">{t("Loading league data…")}</div>;
     switch (view) {
       case "teams":
-        return id ? <RouteView ctx={ctx} id={id} onAdoptContext={adoptContext} /> : <RouteView ctx={ctx} />;
+        return id ? <RouteView ctx={ctx} id={id} profiles={profiles} myTeams={myTeams} onAdoptContext={adoptContext} /> : <RouteView ctx={ctx} />;
       case "players":
-        return <RouteView ctx={ctx} id={id} />;
+        return <RouteView ctx={ctx} id={id} profiles={profiles} />;
       case "player-story":
         return parts[1] ? <RouteView story={playerStory(id)} ctx={ctx} /> : <viewModule.StoryDirectory gender={ctx.gender} />;
       case "games":
@@ -297,7 +300,7 @@ export default function App() {
       case "leaders":
         return <RouteView ctx={ctx} />;
       case "season":
-        return <SeasonView ctx={ctx} seasonId={id || ctx.season} />;
+        return <SeasonView profiles={profiles} myTeams={myTeams} ctx={ctx} seasonId={id || ctx.season} />;
       default:
         return <StandingsView ctx={ctx} />;
     }

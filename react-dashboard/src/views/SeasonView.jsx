@@ -4,6 +4,8 @@ import { api, groupAgeSort, groupGender } from "../data.js";
 import { fmtDate, hasResult, scoreText, seasonHash, setTitle, sortByKickoff } from "../utils.js";
 import GameStatus from "../components/GameStatus.jsx";
 import WeekendFixtures from "../components/WeekendFixtures.jsx";
+import ProfileLinks from "../components/ProfileLinks.jsx";
+import MyTeams from "../components/MyTeams.jsx";
 
 /* Season overview: the whole league at a glance.
  *
@@ -21,7 +23,7 @@ const shortGroupName = (name) =>
     .replace(/^GIRLS?/i, "Girls")
     .replace(/^BOYS?/i, "Boys");
 
-export default function SeasonView({ ctx, seasonId }) {
+export default function SeasonView({ ctx, seasonId, profiles, myTeams }) {
   const { t: tr, group, language } = useLocale();
   const season = +seasonId;
   let sp = null;
@@ -42,7 +44,7 @@ export default function SeasonView({ ctx, seasonId }) {
     sp = {
       ...all,
       groups,
-      latest_games: sortByKickoff(games.filter(hasResult), "desc").slice(0, 8),
+      latest_games: sortByKickoff(games.filter(hasResult), "desc"),
       upcoming_games: sortByKickoff(games.filter((game) => game.status === "scheduled")),
     };
   } catch (e) {
@@ -113,6 +115,9 @@ export default function SeasonView({ ctx, seasonId }) {
 
       <div className="dashboard-grid">
         <aside className="results-column">
+          <MyTeams key={`my-teams/${season}/${ctx.gender}`} ctx={{ ...ctx, season }} groups={groups}
+            myTeams={myTeams} upcoming={upcoming} results={sp.latest_games} />
+          <ProfileLinks profiles={profiles} groups={groups} season={season} />
           <WeekendFixtures key={`${season}/${ctx.gender}`} games={upcoming} />
           <section className="card results">
             <div className="section-head">

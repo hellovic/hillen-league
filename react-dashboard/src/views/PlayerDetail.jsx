@@ -42,7 +42,7 @@ const SHOT_TYPES = [
   ["Free throws", "ftm", "fta"],
 ];
 
-export default function PlayerDetail({ ctx, id }) {
+export default function PlayerDetail({ ctx, id, profiles }) {
   const { t: tr, group } = useLocale();
   const palette = usePalette();
   let p = null;
@@ -52,6 +52,11 @@ export default function PlayerDetail({ ctx, id }) {
   } catch (e) {
     err = e;
   }
+
+  const profile = { kind: "players", id: Number(id), name: p?.player_name, season: ctx.season, group: ctx.group };
+  useEffect(() => {
+    if (p && !p.error) profiles.visit(profile);
+  }, [id, p?.player_name, ctx.season, ctx.group]);
 
   useEffect(() => {
     if (p && !p.error) {
@@ -126,6 +131,9 @@ export default function PlayerDetail({ ctx, id }) {
 
   return (
     <>
+      <button className="csv-btn follow-player" aria-pressed={profiles.has(profile)} onClick={() => profiles.toggle(profile)}>
+        {tr(profiles.has(profile) ? "Remove favourite" : "Favourite player")}
+      </button>
       <a className="back player-profile-back" href="#/players">{tr("← Players")}</a>
       <div className="view-head player-profile-heading">
         <h2>{p.player_name}</h2>
