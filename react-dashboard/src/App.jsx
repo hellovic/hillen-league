@@ -10,6 +10,7 @@ import { useIsPhone } from "./useMediaQuery.js";
 import StoryPromo from "./components/StoryPromo.jsx";
 import Tabs from "./components/Tabs.jsx";
 import MobileNav from "./components/MobileNav.jsx";
+import RefreshStatus from "./components/RefreshStatus.jsx";
 import Footer from "./components/Footer.jsx";
 import SeasonView from "./views/SeasonView.jsx";
 import StandingsView from "./views/StandingsView.jsx";
@@ -343,6 +344,7 @@ export default function App() {
         </div>
         <Tabs active={active} ctx={ctx} />
         <main id="view">
+          <RefreshStatus overview={view === "season"} />
           <ViewBoundary key={viewKey} t={t}>
             {content}
           </ViewBoundary>

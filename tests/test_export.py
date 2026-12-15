@@ -48,11 +48,15 @@ class ExportTests(unittest.TestCase):
             for key, url in manifest.items():
                 payload = json.loads(Path(directory, url.split("?")[0]).read_text())
                 self.assertEqual(bundle[key], payload[key])
+            marker = Path(directory, "data/version.json")
+            version = json.loads(marker.read_text())["version"]
+            self.assertIn(version, Path(directory, "league-bootstrap-lite.js").read_text())
             previous = manifest.copy()
             bundle["33/16/players/15202"]["pts"] = 29
             server.write_split_data(directory, bundle)
             text = Path(directory, "league-bootstrap.js").read_text()
             updated = json.loads(text.split("window.LEAGUE_DATA = ")[1].rstrip(";\n"))["__detail_files"]
+            self.assertNotEqual(version, json.loads(marker.read_text())["version"])
             self.assertNotEqual(previous["33/16/players/15202"], updated["33/16/players/15202"])
             self.assertEqual(previous["32/26/players/15202"], updated["32/26/players/15202"])
 

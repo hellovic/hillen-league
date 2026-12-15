@@ -785,3 +785,14 @@ body.orange .chart-fit {
   overflow-wrap: anywhere;
 }
 .roster-contribution li small { display: block; }
+
+.refresh-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.refresh-status .csv-btn { min-height: 44px; flex: none; }

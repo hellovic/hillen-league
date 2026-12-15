@@ -1,4 +1,10 @@
 {
+  "Check now": "立即檢查",
+  "Checking…": "檢查中…",
+  "Check failed": "檢查失敗",
+  "New data available": "有新數據",
+  "Checked {time}": "已檢查 {time}",
+  "Updated {time}": "數據更新 {time}",
   "Compact table": "精簡積分榜",
   "Full table": "完整積分榜",
   "Favourite players": "我的球員",

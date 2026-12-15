@@ -794,6 +794,11 @@ def write_split_data(directory, bundle, player_stories=None):
     bootstrap["__detail_files"] = routes
     bootstrap["__list_files"] = list_files
     bootstrap["__players_index"] = player_index
+    # Include the versioned detail URLs so even a box-score correction is visible.
+    version = hashlib.sha256(json.dumps(bootstrap, ensure_ascii=False,
+                                        separators=(",", ":")).encode()).hexdigest()[:16]
+    bootstrap["__version"] = version
+    emit("version.json", {"version": version})
     return write_league_data(os.path.join(directory, "league-bootstrap-lite.js"), bootstrap)
 
 
