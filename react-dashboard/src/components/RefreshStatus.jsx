@@ -15,7 +15,6 @@ export default function RefreshStatus({ overview }) {
     const request = new AbortController();
     active.current = request;
     last.current = Date.now();
-    setStatus({ loading: true });
     const timeout = setTimeout(() => request.abort(), 10000);
     try {
       const res = await fetch("./data/version.json", { cache: "no-store", signal: request.signal });
@@ -55,7 +54,6 @@ export default function RefreshStatus({ overview }) {
       {status.time && !status.next && <> · {tr("Checked {time}", { time: status.time.toLocaleTimeString("en-GB", { timeZone: "Asia/Hong_Kong", hour: "2-digit", minute: "2-digit" }) })}</>}
       {status.failed && <> · {tr("Check failed")}</>}
     </span>
-    {status.next ? <a className="csv-btn" href={url.href}>{tr("New data available")} · {tr("Reload")}</a>
-      : <button className="csv-btn" disabled={status.loading} onClick={check}>{tr(status.loading ? "Checking…" : "Check now")}</button>}
+    {status.next && <a className="csv-btn" href={url.href}>{tr("New data available")} · {tr("Reload")}</a>}
   </div>;
 }

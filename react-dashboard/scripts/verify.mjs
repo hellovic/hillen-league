@@ -18,9 +18,8 @@ const startup = await evaluate(`(() => ({
 check("overview boots without downloading full detail data", startup.manifest && startup.details === 0 && !startup.fullBundle, `${startup.details} detail payloads at startup`);
 check("overview defers comparison, career and detail code", startup.routeCode === 0);
 
-await evaluate('document.querySelector(".refresh-status button").click()');
 await waitFor('document.querySelector(".refresh-status").textContent.includes("Checked")', "version marker");
-check("update check matches the loaded snapshot", await evaluate('!!window.LEAGUE_DATA.__version && !document.querySelector(".refresh-status a")'));
+check("automatic check matches the snapshot without manual controls", await evaluate('!!window.LEAGUE_DATA.__version && !document.querySelector(".refresh-status :is(a, button)")'));
 const spotlight = await evaluate(`(() => {
   const link = document.querySelector(".story-promo");
   return {
