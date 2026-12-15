@@ -6,6 +6,7 @@ import { useT } from "./locale.jsx";
 import { trackPageview } from "./analytics.js";
 import { useFollowedTeams, useProfiles } from "./useFollowedTeams.js";
 import Topbar from "./components/Topbar.jsx";
+import { useIsPhone } from "./useMediaQuery.js";
 import StoryPromo from "./components/StoryPromo.jsx";
 import Tabs from "./components/Tabs.jsx";
 import MobileNav from "./components/MobileNav.jsx";
@@ -294,7 +295,7 @@ export default function App() {
       case "compare":
         return <RouteView ctx={ctx} type={parts[1]} a={+parts[2] || null} b={+parts[3] || null} />;
       case "standings":
-        return <StandingsView ctx={ctx} />;
+        return <StandingsView myTeams={myTeams} ctx={ctx} />;
       case "box-score-hero":
       case "arcade":
       case "leaders":
@@ -320,6 +321,8 @@ export default function App() {
     trackPageview();
   }, [route, ctx, routeReady, currentDataError]);
 
+  const phone = useIsPhone();
+  const deferStory = phone && (view === "standings" || (view === "games" && id != null));
   const palette = useMemo(() => PALETTES[theme], [theme]);
 
   return (
@@ -336,13 +339,14 @@ export default function App() {
             onGroupChange={changeGroup}
             onAdoptContext={adoptContext}
           />
-          <StoryPromo key={parts.join("/")} currentPlayerId={view === "player-story" ? id : null} />
+          {!deferStory && <StoryPromo key={parts.join("/")} currentPlayerId={view === "player-story" ? id : null} />}
         </div>
         <Tabs active={active} ctx={ctx} />
         <main id="view">
           <ViewBoundary key={viewKey} t={t}>
             {content}
           </ViewBoundary>
+          {deferStory && <StoryPromo key={parts.join("/")} />}
         </main>
         <Footer gender={ctx.gender} />
       </div>

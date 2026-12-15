@@ -340,6 +340,10 @@ check("mobile Compare tab navigates", true, await evaluate("location.hash"));
 await evaluate(`document.querySelector("#more-nav").open = true`);
 await sleep(100);
 const moreItems = await evaluate(`[...document.querySelectorAll("#more-nav [data-go]")].map((b) => b.dataset.go)`);
+await sess("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+await waitFor('!document.querySelector("#more-nav").open', "dismiss More");
+check("Escape restores focus to More", await evaluate('document.activeElement.matches("#more-nav summary")'));
+await evaluate('document.querySelector("#more-nav summary").click()');
 check("More menu holds Teams, Players and Games", JSON.stringify(moreItems) === JSON.stringify(["teams", "players", "games"]), moreItems.join(", "));
 await evaluate(`[...document.querySelectorAll("#more-nav [data-go]")].find((b) => b.dataset.go === "players").click()`);
 await waitFor(`location.hash.startsWith("#/players")`, "mobile more-menu navigation");
@@ -494,6 +498,10 @@ check("players header pins to the top on a phone", phonePin.on && phonePin.top =
 
 await open("/games/20863");
 await waitFor(`!!document.querySelector("#t-box-1595")`, "game box score rendered");
+check("mobile game shows a text winner and quarters before the story", await evaluate(`
+  document.querySelectorAll(".scoreboard .tcolor strong").length === 1 &&
+  document.querySelector(".quarter-table").getBoundingClientRect().bottom < document.querySelector(".story-promo").getBoundingClientRect().top
+`));
 await evaluate(`document.querySelector('[aria-controls="t-box-1595"]').click()`);
 await waitFor(`document.querySelector('[aria-controls="t-box-1595"]').getAttribute("aria-expanded") === "true"`, "full box score open");
 await sleep(250);
@@ -787,10 +795,21 @@ await evaluate(`document.querySelector('[aria-controls^="t-box-"]').click()`);
 await sleep(150);
 check("collapsing restores the eight-column box score", await evaluate(`[...document.querySelector('#view table[data-compact="box"]').tHead.rows[0].cells].filter((c) => c.getClientRects().length > 0).length === 8`));
 
-// All standings columns stay available, with scrolling confined to the card.
+const expandStandings = async () => {
+  await evaluate(`document.querySelector('[aria-controls="t-standings"]').click()`);
+  await waitFor('!!document.querySelector("#t-standings.cols-expanded")', "expanded standings");
+};
+// Keep the core standings on screen and the full table one tap away.
 for (const w of [320, 375, 390, 527]) {
   await setViewport(w, 700, true);
   await open(`/standings?season=33&group=${w === 527 ? 16 : 11}`);
+  check(`compact standings fit at ${w} px`, await evaluate(`(() => {
+    const table = document.querySelector("#t-standings");
+    const card = table.closest(".card");
+    return [...table.tHead.rows[0].cells].filter(c => c.offsetWidth).map(c => c.textContent).join(",") === "#,Team,W,L,±,Pts" &&
+      card.scrollWidth <= card.clientWidth + 1 && [...table.querySelectorAll("a.nm")].every(a => a.scrollWidth <= a.clientWidth + 1);
+  })()`));
+  await expandStandings();
   const standings = await evaluate(`(() => {
     const table = document.querySelector("#t-standings");
     const card = table.closest(".card");
@@ -804,10 +823,12 @@ for (const w of [320, 375, 390, 527]) {
       rowFont: parseFloat(getComputedStyle(table.tBodies[0].rows[0].cells[1]).fontSize),
     };
   })()`);
-  check(`full standings are available at ${w} px without a toggle`,
-    standings.headers === "#,Team,GP,W,L,F,±,Pts,Recent form" && standings.fullRows && !standings.toggle &&
+  check(`full standings are available at ${w} px after expansion`,
+    standings.headers === "#,Team,GP,W,L,F,±,Pts,Recent form" && standings.fullRows && standings.toggle &&
     standings.rowFont >= 15 && standings.localScroll && standings.cardOverflow > 1 && standings.pageOverflow <= 1,
     `${standings.headers} / card ${standings.cardOverflow}px / page ${standings.pageOverflow}px`);
+  await evaluate(`document.querySelector('[aria-controls="t-standings"]').click()`);
+  await waitFor('!!document.querySelector("#t-standings:not(.cols-expanded)")', "compact standings restored");
 }
 
 // Teams: same phone budget — PF/PA and the staff columns sit behind the
@@ -1423,6 +1444,7 @@ check("Story directory headings fit beside the count at 320 px in both languages
 await evaluate('document.querySelector("#language-toggle").click()');
 await waitFor('document.documentElement.lang === "en"', "English restored for feature checks");
 await open("/standings?season=33&group=16");
+await expandStandings();
 const form = await evaluate(`(() => {
   const table = document.querySelector("#t-standings");
   const card = table.closest(".card");

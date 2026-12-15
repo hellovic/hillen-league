@@ -415,3 +415,45 @@ body.orange .bar-row .bl {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+@media (max-width: 767px) {
+  body.orange .standings-table-card { padding-inline: 10px; }
+  body.orange .standings-table-card #t-standings:not(.cols-expanded) {
+    --standings-rank-width: 24px;
+    table-layout: fixed;
+    min-width: 0;
+    width: 100%;
+  }
+  body.orange #t-standings:not(.cols-expanded) :is(th, td):is(:nth-child(3), :nth-child(6), :nth-child(9)),
+  body.orange #t-standings:not(.cols-expanded) ~ :is(.recent-form-note, .table-scroll-hint) {
+    display: none;
+  }
+  body.orange .standings-table-card #t-standings:not(.cols-expanded) :is(th, td) {
+    padding-inline: 2px;
+    white-space: normal;
+    line-height: 1.35;
+    height: 44px;
+  }
+  body.orange #t-standings:not(.cols-expanded) th:nth-child(n+4) { width: 30px; }
+  body.orange #t-standings:not(.cols-expanded) th:nth-child(7) { width: 48px; }
+  body.orange #t-standings:not(.cols-expanded) a.nm {
+    max-width: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    overflow: visible;
+  }
+}
+@media (max-width: 767px) {
+  body.orange .standings-options {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  body.orange .standings-options :is(h3, .table-cols-toggle) { margin: 0; }
+  body.orange .standings-head { gap: 6px; margin-bottom: 12px; }
+  body.orange .standings-table-card #t-standings:not(.cols-expanded) :is(th, td):first-child {
+    text-align: center;
+  }
+}

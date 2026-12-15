@@ -1,5 +1,5 @@
 import { useT } from "../locale.jsx";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { contextHash, go, seasonHash } from "../utils.js";
 
 /* Six bottom-bar destinations, in the order Vic asked for:
@@ -86,6 +86,27 @@ export default function MobileNav({ active, ctx }) {
     setOpen(false);
   }, [active, ctx.season, ctx.group]);
 
+  const menu = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = event => {
+      if (!menu.current?.contains(event.target)) setOpen(false);
+    };
+    const escape = event => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      menu.current?.querySelector("summary")?.focus();
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
   const pick = (view) => {
     setOpen(false);
     go(view === "season" ? seasonHash(ctx.season, ctx.gender) : contextHash(view, ctx));
@@ -111,7 +132,7 @@ export default function MobileNav({ active, ctx }) {
         );
       })}
       <details
-        id="more-nav"
+        id="more-nav" ref={menu}
         open={open}
         onToggle={(e) => setOpen(e.currentTarget.open)}
         className={inMore ? "nav-more-current" : undefined}

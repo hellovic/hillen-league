@@ -189,3 +189,25 @@ html[lang="zh-Hant"] body.orange #t-games td:nth-child(5)::before { content: "ха
 @media (max-width: 359px) {
   body.orange .topbar.compact .brand h1 { white-space: normal; }
 }
+
+body.orange .game-navigation {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+body.orange .game-navigation .back { margin: 0; }
+@media (max-width: 767px) {
+  body.orange .topbar.compact { padding-block: 5px; }
+  body.orange .topbar.compact, body.orange .topbar.compact .controls { row-gap: 5px; }
+  body.orange .game-navigation + .view-head {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+  body.orange .game-navigation + .view-head .toolbar { margin: 0; }
+  body.orange .card table.data.quarter-table { margin-top: 8px; }
+  body.orange .card table.data.quarter-table :is(th, td) { padding-block: 6px; }
+  body.orange .scoreboard .team .tcolor { font-size: 12px; }
+}

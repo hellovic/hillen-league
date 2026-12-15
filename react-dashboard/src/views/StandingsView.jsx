@@ -13,6 +13,7 @@ import {
   sortRows,
 } from "../utils.js";
 import { ShareButton, CsvButton } from "../components/Buttons.jsx";
+import MobileColumnsToggle from "../components/MobileColumnsToggle.jsx";
 import SortTable from "../components/SortTable.jsx";
 import GameStatus from "../components/GameStatus.jsx";
 import ScopeEmpty from "../components/ScopeEmpty.jsx";
@@ -43,7 +44,8 @@ const KEYS = [
  * conceded points. The chart now renders a paired PF (solid) bar and PA
  * (striped) bar with both totals printed, a named legend, and a screen-reader
  * table. A team that has not played says so instead of drawing a zero bar. */
-export default function StandingsView({ ctx }) {
+export default function StandingsView({ ctx, myTeams }) {
+  const [expanded, setExpanded] = useState(false);
   const { t: tr, group, scope } = useLocale();
   const [sort, setSort] = useState(null);
   const [standings, teams, games] = [api("standings", ctx), api("teams", ctx), api("games", ctx)];
@@ -93,7 +95,7 @@ export default function StandingsView({ ctx }) {
 
   return (
     <>
-      <div className="view-head">
+      <div className="view-head standings-head">
         <div className="view-head-copy">
           <p className="eyebrow">{scope(ctx.season, ctx.group)}</p>
           <h2>{tr("Standings")}</h2>
@@ -108,10 +110,19 @@ export default function StandingsView({ ctx }) {
       </div>
       <div className="grid-2">
         <div className="card standings-table-card">
-          <h3>{tr("Group Table")}</h3>
           {standings.length ? (
             <>
+              <div className="standings-options">
+                <h3>{tr("Group Table")}</h3>
+                <MobileColumnsToggle controls="t-standings" expanded={expanded}
+                label={expanded ? "Compact table" : "Full table"}
+                onToggle={() => {
+                  if (expanded && ["gp", "forfeits"].includes(sort?.key)) setSort(null);
+                  setExpanded(!expanded);
+                }} />
+              </div>
               <SortTable
+                compactExpanded={expanded}
                 columns={KEYS}
                 rows={rows}
                 tableId="t-standings"
@@ -125,6 +136,7 @@ export default function StandingsView({ ctx }) {
                   <td className="num" key="pos">{s.pos ?? s.rank}</td>,
                   <td key="team">
                     <a className="row-link nm" title={s.team_name} href={`#/teams/${s.team_id}`}>
+                      {myTeams.teams.some(team => team.id === s.team_id) && <span aria-label={tr("Following")} role="img">★ </span>}
                       {s.team_name}
                     </a>
                   </td>,

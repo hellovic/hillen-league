@@ -311,12 +311,15 @@ export default function GameDetail({ ctx, id, onAdoptContext }) {
 
   return (
     <>
-      <a className="back" href="#/games">{tr("← Games")}</a>
+      <div className="game-navigation">
+        <a className="back" href="#/games">{tr("← Games")}</a>
+        <ShareButton kind="games" id={id} />
+      </div>
       <div className="view-head">
         <h2 className="game-detail-heading">{group(g.group_name)} · {g.game_date}</h2>
         <div className="toolbar detail-actions">
           <div className="sub">{g.venue || ""} · {g.start_time || ""}–{g.end_time || ""}</div>
-          <ShareButton kind="games" id={id} />
+
         </div>
       </div>
 
@@ -324,7 +327,7 @@ export default function GameDetail({ ctx, id, onAdoptContext }) {
         <div className="scoreboard">
           <div className="team">
             <div className="tname"><a className="row-link" href={`#/teams/${g.home_team_id}`}>{g.home_name}</a></div>
-            <div className="tcolor">{tsOf(g.home_team_id).shirt_color || ""}</div>
+            <div className="tcolor">{hasResult(g) && hw && <strong className="winner">{tr("WINNER")} </strong>}{tsOf(g.home_team_id).shirt_color || ""}</div>
             <div className={`score ${hasResult(g) ? (hw ? "winner" : aw ? "loser" : "draw") : "draw"}`}>
               {g.home_score ?? "—"}
             </div>
@@ -332,7 +335,7 @@ export default function GameDetail({ ctx, id, onAdoptContext }) {
           <div className="vs">–</div>
           <div className="team">
             <div className="tname"><a className="row-link" href={`#/teams/${g.away_team_id}`}>{g.away_name}</a></div>
-            <div className="tcolor">{tsOf(g.away_team_id).shirt_color || ""}</div>
+            <div className="tcolor">{hasResult(g) && aw && <strong className="winner">{tr("WINNER")} </strong>}{tsOf(g.away_team_id).shirt_color || ""}</div>
             <div className={`score ${hasResult(g) ? (aw ? "winner" : hw ? "loser" : "draw") : "draw"}`}>
               {g.away_score ?? "—"}
             </div>
