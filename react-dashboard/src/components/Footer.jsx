@@ -6,7 +6,7 @@ export default function Footer({gender = "girls"}) {
   const c = meta.gender_counts?.[gender] || meta.counts || {};
   return (
     <footer className="foot">
-      {tr("{gender} data snapshot", { gender: tr(gender === "boys" ? "Boys" : "Girls") })} · hillen-sports.com · CourtSide v1.5
+      {tr("{gender} data snapshot", { gender: tr(gender === "boys" ? "Boys" : "Girls") })} · hillen-sports.com · CourtSide v1.6
       <br />
       <span id="foot-counts">
         {tr("{teams} teams · {players} players · {games} games · {boxScores} box-score rows", { ...c, boxScores: c.box_scores })}

@@ -1499,7 +1499,16 @@ check("shooting breakdown shows three rates and counts at 320 px", await evaluat
     stats.scrollWidth <= stats.clientWidth + 1;
 })()`));
 
+await open("/games/20863");
+check("series uses the home perspective and scoped comparison", await evaluate(`
+  document.querySelector(".game-series [aria-current] b").textContent === "W 47-26" &&
+  document.querySelector(".game-series .row-link").hash.startsWith("#/compare/t/1595/1599?season=33&group=16")`));
+await open("/teams/1595");
+check("team form links to games", await evaluate(`!!document.querySelector('.team-form a[href="#/games/20863"]')`));
 await open("/players/15202?season=33&group=16");
+await evaluate(`document.querySelector(".form-picker button:nth-child(2)").click()`);
+await waitFor('document.querySelector(".form-picker button:nth-child(2)").ariaPressed === "true"', "rebound trend");
+check("rebound trend links to the right game", await evaluate(`document.querySelector('.form-values a[href="#/games/20863"] b').textContent === "7"`));
 await evaluate('document.querySelector(".follow-player").click()');
 await open("/season/33");
 await sess("Page.reload");

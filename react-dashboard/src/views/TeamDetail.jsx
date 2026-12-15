@@ -1,8 +1,9 @@
+import RecentForm from "../components/RecentForm.jsx";
 import { RosterContribution } from "../components/StatHighlights.jsx";
 import { useLocale } from "../locale.jsx";
 import { useEffect, useState } from "react";
 import { api } from "../data.js";
-import { contextQuery, csvDownload, fmtDate, n1, resultOf, setTitle, signed, sortRows } from "../utils.js";
+import { contextQuery, csvDownload, fmtDate, n1, resultOf, setTitle, signed, sortByKickoff, hasResult, sortRows } from "../utils.js";
 import { GroupedBars } from "../charts.jsx";
 import { ShareButton, CsvButton } from "../components/Buttons.jsx";
 import CompactDate from "../components/CompactDate.jsx";
@@ -118,9 +119,9 @@ export default function TeamDetail({ ctx, id, onAdoptContext, profiles, myTeams 
     ? sortRows(rosterRows, rosterSort.key, rosterSort.dir)
     : rosterRows;
 
-  const trendGames = t.games
-    .filter((x) => x.status === "completed")
-    .sort((a, b) => a.game_date.localeCompare(b.game_date));
+  const results = sortByKickoff(t.games.filter(game => hasResult(game) &&
+    Number.isFinite(game.home_score) && Number.isFinite(game.away_score)), "desc");
+  const trendGames = results.filter(game => game.status === "completed").reverse();
   const trend =
     trendGames.length > 0
       ? {
@@ -194,6 +195,10 @@ export default function TeamDetail({ ctx, id, onAdoptContext, profiles, myTeams 
               <div className={`score ${t.losses > t.wins ? "loser" : ""}`}>{t.losses}</div>
             </div>
           </div>
+          {results.length > 0 && <section className="team-form">
+            <small>{tr("Last 5 results · Latest on the right")}</small>
+            <RecentForm teamId={t.team_id} results={results} />
+          </section>}
           <div className="qstrip">
             <div className="q"><b>{t.gp}</b><span>GP</span></div>
             <div className="q"><b>{t.pts_for}</b><span>PF</span></div>

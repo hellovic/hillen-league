@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocale } from "../locale.jsx";
-import { resultOf } from "../utils.js";
+import { resultOf, fmtDate, sortByKickoff } from "../utils.js";
 
 const valid = (n) => Number.isInteger(n) && n >= 0;
 const metrics = [["pts", "PTS"], ["reb", "REB"], ["ast", "AST"]];
@@ -75,9 +75,36 @@ export function ScoringMix({ player }) {
   </section>;
 }
 
+const appeared = game => game.status === "completed" && /^\d+:\d+$/.test(game.minutes) && /[1-9]/.test(game.minutes);
+
+export function PlayerForm({ games }) {
+  const { t } = useLocale();
+  const [stat, select] = useState("pts");
+  const recent = sortByKickoff(games.filter(appeared)).slice(-5);
+  if (!recent.length) return null;
+  const values = recent.map(game => game[stat]).filter(Number.isFinite);
+  const peak = Math.max(1, ...values);
+  const avg = values.length ? (values.reduce((sum, n) => sum + n, 0) / values.length).toFixed(1) : "—";
+  return <section className="card player-form">
+    <h3>{t("Recent games")} · {recent.length}</h3>
+    <div className="form-picker">
+      {[["pts", "PTS"], ["tot_reb", "REB"], ["ast", "AST"], ["stl", "STL"]].map(([key, label]) =>
+        <button key={key} className="csv-btn" aria-pressed={stat === key} onClick={() => select(key)}>{label}</button>)}
+    </div>
+    <div className="form-values">
+      {recent.map(game => <a key={game.event_id} href={`#/games/${game.event_id}`} title={game.opponent}>
+        <b>{game[stat] ?? "—"}</b>
+        <span style={{ height: 56 * (game[stat] || 0) / peak }} />
+        {fmtDate(game.game_date)}
+      </a>)}
+    </div>
+    <small aria-live="polite">{t("Per game")} · {avg}</small>
+  </section>;
+}
+
 export function PlayerResultSplits({ games }) {
   const { t } = useLocale();
-  const played = games.filter((game) => game.status === "completed" && /^\d+:\d+$/.test(game.minutes) && /[1-9]/.test(game.minutes));
+  const played = games.filter(appeared);
   const splits = ["winner", "loser"].map((result) => played.filter((game) => resultOf(game, game.team_id).cls === result));
   if (!splits.some((games) => games.length)) return null;
   return <section className="player-result-splits">

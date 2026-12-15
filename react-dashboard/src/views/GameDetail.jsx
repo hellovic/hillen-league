@@ -2,7 +2,7 @@ import { GameHighlights } from "../components/StatHighlights.jsx";
 import { useLocale } from "../locale.jsx";
 import { useEffect, useState } from "react";
 import { api } from "../data.js";
-import { csvDownload, hasResult, setTitle, signed } from "../utils.js";
+import { contextHash, fmtDate, resultOf, sortByKickoff, csvDownload, hasResult, setTitle, signed } from "../utils.js";
 import { ShareButton } from "../components/Buttons.jsx";
 import MobileColumnsToggle from "../components/MobileColumnsToggle.jsx";
 import SortTable from "../components/SortTable.jsx";
@@ -112,6 +112,12 @@ export default function GameDetail({ ctx, id, onAdoptContext }) {
   if (!g) return null;
   if (g.error) return <div className="empty">{tr(g.error)}</div>;
 
+  const scope = { season: g.season_id, group: g.group_id };
+  const meetings = sortByKickoff(api("games", scope).filter(game =>
+    hasResult(game) && Number.isFinite(game.home_score) && Number.isFinite(game.away_score) &&
+    ((game.home_team_id === g.home_team_id && game.away_team_id === g.away_team_id) ||
+     (game.home_team_id === g.away_team_id && game.away_team_id === g.home_team_id))
+  ), "desc");
   const hw = g.home_score > g.away_score;
   const aw = g.away_score > g.home_score;
   const qOf = (tid) => (g.quarters || []).find((q) => q.team_id === tid) || {};
@@ -362,6 +368,19 @@ export default function GameDetail({ ctx, id, onAdoptContext }) {
         )}
       </div>
 
+      <section className="card game-series">
+        <h3>{tr("Head-to-head")} · {tr("Season {season}", scope)}</h3>
+        <a className="row-link" href={contextHash(`compare/t/${g.home_team_id}/${g.away_team_id}`, scope)}>
+          {tr("⇄ Compare")} · {g.home_name} / {g.away_name}
+        </a>
+        {meetings.length ? meetings.map(game => {
+          const result = resultOf(game, g.home_team_id);
+          return <a key={game.event_id} href={`#/games/${game.event_id}`} aria-current={game.event_id === g.event_id ? "page" : undefined}>
+            {fmtDate(game.game_date)} · {g.home_name} <b className={result.cls}>{result.text}</b>
+            {game.status === "forfeit" && tr("Forfeit")}
+          </a>;
+        }) : <p>{tr("No completed games yet.")}</p>}
+      </section>
       {g.status === "completed" && <GameVideo key={id} videos={g.videos} />}
       {g.status === "completed" && <GameHighlights game={g} home={homeQuarters} away={awayQuarters} periods={margins.length} boxOf={boxOf} />}
       {g.status === "completed" ? bestTable : null}

@@ -796,3 +796,30 @@ body.orange .chart-fit {
   font-size: 13px;
 }
 .refresh-status .csv-btn { min-height: 44px; flex: none; }
+
+.form-picker, .form-values { display: flex; gap: 4px; }
+.form-picker button.csv-btn { flex: 1; min-height: 44px; padding-inline: 4px; }
+.form-picker button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.form-values { align-items: end; margin: 12px 0; }
+.form-values a {
+  display: grid;
+  flex: 1;
+  justify-items: center;
+  gap: 4px;
+  font-size: 13px;
+  text-decoration: none;
+  color: var(--text);
+}
+.form-values span { width: min(60%, 48px); background: var(--accent); border-radius: 4px 4px 0 0; }
+.team-form { display: grid; justify-items: center; margin-top: 12px; }
+.team-form .recent-form-result { width: 44px; height: 44px; }
+.game-series a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line);
+}
+.game-series b { margin-left: auto; white-space: nowrap; }

@@ -1,4 +1,4 @@
-import { PlayerResultSplits, ScoringMix } from "../components/StatHighlights.jsx";
+import { PlayerForm, PlayerResultSplits, ScoringMix } from "../components/StatHighlights.jsx";
 import { useLocale } from "../locale.jsx";
 import { useEffect } from "react";
 import { api, groupName } from "../data.js";
@@ -165,6 +165,7 @@ export default function PlayerDetail({ ctx, id, profiles }) {
         </div>
       )}
 
+      <PlayerForm games={p.games} />
       <div className="grid-2 player-stats-grid">
         <div className="card player-season-totals">
           <div className="card-head">
