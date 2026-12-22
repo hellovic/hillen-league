@@ -36,3 +36,18 @@ test("replay rotates games and answers when the group has enough of both", () =>
   assert.equal(new Set(both.map(r => r.game.event_id)).size, 10);
   assert.equal(new Set(both.map(r => r.answer.player_name)).size, 10);
 });
+
+test("all four choices come from the top eight nonzero performances", () => {
+  const fixture = game(1, Array.from({ length: 12 }, (_, i) => "陳明" + i));
+  fixture.box[0].pts = 0;
+  const previous = fixture.box.slice(1, 8).map(answer => ({ game: fixture, answer }));
+  const [{ answer, choices }] = buildRounds([fixture], previous);
+  assert.equal(answer, fixture.box[8]);
+  assert.ok(choices.every(player => fixture.box.slice(1, 9).includes(player)));
+});
+
+test("skip a game with fewer than four nonzero stat lines", () => {
+  const fixture = game(1, names);
+  fixture.box[0].pts = 0;
+  assert.deepEqual(buildRounds([fixture]), []);
+});

@@ -1,4 +1,5 @@
 const MAX_ROUNDS = 5;
+const PLAYER_LIMIT = 8;
 export const STATS = [
   ["pts", "Points"], ["tot_reb", "Rebounds"], ["ast", "Assists"], ["stl", "Steals"], ["blk", "Blocks"],
 ];
@@ -26,6 +27,7 @@ function eligiblePlayers(box) {
     const key = nameKey(player.player_name);
     if (!key || !player.player_id || names.has(key) || ids.has(player.player_id) ||
         !/^\d+:\d+$/.test(player.minutes) || !/[1-9]/.test(player.minutes) ||
+        !STATS.some(([stat]) => player[stat] > 0) ||
         !STATS.every(([stat]) => Number.isInteger(player[stat]) && player[stat] >= 0)) return false;
     names.add(key);
     ids.add(player.player_id);
@@ -41,11 +43,13 @@ export function buildRounds(games, previous = []) {
   // Stable sorting keeps random order within each group, even in small divisions.
   const fixtures = shuffle(games).sort((a, b) => recentGames.has(a.event_id) - recentGames.has(b.event_id));
   for (const game of fixtures) {
-    const players = eligiblePlayers(game.box);
+    // Shuffle before ranking to break efficiency ties fairly at the cutoff.
+    const players = shuffle(eligiblePlayers(game.box))
+      .sort((a, b) => (b.eff ?? -Infinity) - (a.eff ?? -Infinity))
+      .slice(0, PLAYER_LIMIT);
     if (players.length < 4) continue;
     const candidates = shuffle(players).filter(player =>
       !answers.has(nameKey(player.player_name)) && /^\d+$/.test(player.jersey_no) &&
-      STATS.some(([key]) => player[key] > 0) &&
       !players.some(other => other !== player && other.team_id === player.team_id &&
         String(other.jersey_no) === String(player.jersey_no)));
     candidates.sort((a, b) => recentAnswers.has(nameKey(a.player_name)) - recentAnswers.has(nameKey(b.player_name)));
