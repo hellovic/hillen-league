@@ -4,48 +4,7 @@ import { useLocale } from "../locale.jsx";
 import { contextHash, n1, setTitle } from "../utils.js";
 import "../styles/box-score-hero.css";
 
-const MAX_ROUNDS = 5;
-const STATS = [
-  ["pts", "Points"], ["tot_reb", "Rebounds"], ["ast", "Assists"], ["stl", "Steals"], ["blk", "Blocks"],
-];
-
-function shuffle(items) {
-  const result = [...items];
-  for (let index = result.length - 1; index > 0; index--) {
-    const other = Math.floor(Math.random() * (index + 1));
-    [result[index], result[other]] = [result[other], result[index]];
-  }
-  return result;
-}
-
-function buildRounds(games) {
-  const rounds = [];
-  const answers = new Set();
-  for (const game of shuffle(games)) {
-    // Keep the names distinct even when two roster entries share a name.
-    const players = [...new Map(game.box.filter((player) => player.player_name?.trim() && player.player_id &&
-      player.minutes && player.minutes !== "0:00" && STATS.every(([key]) => Number.isInteger(player[key])))
-      .map((player) => [player.player_name.trim(), player])).values()];
-    if (players.length < 4) continue;
-    const standout = players.filter((player) => player.jersey_no != null && player.jersey_no !== "" &&
-      STATS.some(([key]) => player[key] > 0) &&
-      !players.some((other) => other !== player && other.team_id === player.team_id && other.jersey_no === player.jersey_no))
-      .sort((a, b) => (b.eff ?? 0) - (a.eff ?? 0))
-      .slice(0, 4);
-    const answer = shuffle(standout).find((player) => !answers.has(player.player_name));
-    if (!answer) continue;
-    const others = shuffle(players.filter((player) => player !== answer));
-    const opponent = others.find((player) => player.team_id !== answer.team_id);
-    const distractors = others.filter((player) => player !== opponent)
-      .sort((a, b) => Number(b.team_id === answer.team_id) - Number(a.team_id === answer.team_id))
-      .slice(0, opponent ? 2 : 3);
-    if (opponent) distractors.push(opponent);
-    rounds.push({ game, answer, choices: shuffle([answer, ...distractors]) });
-    answers.add(answer.player_name);
-    if (rounds.length === MAX_ROUNDS) break;
-  }
-  return rounds;
-}
+import { buildRounds, STATS } from "../arcade/heroRounds.js";
 
 function Challenge({ ctx, rounds, averages, onReplay }) {
   const { t, language } = useLocale();
@@ -211,7 +170,7 @@ export default function BoxScoreHero({ ctx }) {
       </header>
       {phase === "play" && rounds.length > 0 ? (
         <Challenge key={session} ctx={ctx} rounds={rounds} averages={averages} onReplay={() => {
-          setState({ ...state, rounds: buildRounds(games) });
+          setState({ ...state, rounds: buildRounds(games, rounds) });
           setSession(session + 1);
         }} />
       ) : (
