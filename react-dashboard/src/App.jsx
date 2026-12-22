@@ -340,7 +340,7 @@ export default function App() {
             onGroupChange={changeGroup}
             onAdoptContext={adoptContext}
           />
-          {!deferStory && <StoryPromo key={parts.join("/")} currentPlayerId={view === "player-story" ? id : null} />}
+          {!deferStory && <StoryPromo overview={view === "season"} ctx={ctx} key={parts.join("/")} currentPlayerId={view === "player-story" ? id : null} />}
         </div>
         <Tabs active={active} ctx={ctx} />
         <main id="view">

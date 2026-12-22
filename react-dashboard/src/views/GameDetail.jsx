@@ -210,6 +210,7 @@ export default function GameDetail({ ctx, id, onAdoptContext }) {
   const teamBoxCard = (tid) => {
     const name = tid === g.home_team_id ? g.home_name : g.away_name;
     const color = tsOf(tid).shirt_color;
+    const players = boxOf(tid).filter(p => p.player_id && p.player_name);
     const win = tid === g.home_team_id ? hw : aw;
     return (
       <div className="card" key={`box-${tid}`}>
@@ -223,6 +224,14 @@ export default function GameDetail({ ctx, id, onAdoptContext }) {
         </h3>
           <StatGuide items={GUIDE_GROUPS.boxscore} />
         </div>
+        {players.length > 0 && <details className="box-stories">
+          <summary>{tr("Player stories")} · {players.length}</summary>
+          <div>{players.map(player =>
+            <a key={player.player_id} href={contextHash(`player-story/${player.player_id}`, scope)}>
+              {player.player_name} <span aria-hidden="true">›</span>
+            </a>
+          )}</div>
+        </details>}
         <MobileColumnsToggle
           controls={`t-box-${tid}`}
           expanded={!!fullBox[tid]}

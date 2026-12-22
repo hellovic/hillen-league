@@ -20,17 +20,18 @@ check("overview defers comparison, career and detail code", startup.routeCode ==
 
 await waitFor('document.querySelector(".refresh-status").textContent.includes("Checked")', "version marker");
 check("automatic check matches the snapshot without manual controls", await evaluate('!!window.LEAGUE_DATA.__version && !document.querySelector(".refresh-status :is(a, button)")'));
+check("overview links to the story directory in the selected division", await evaluate(`document.querySelector(".story-browse").hash.startsWith("#/player-story?season=33&group=")`));
 const spotlight = await evaluate(`(() => {
   const link = document.querySelector(".story-promo");
   return {
     route: link.hash.slice(2), name: link.querySelector("strong").textContent,
     stats: link.querySelector(".story-promo-stats").textContent,
     action: link.querySelector(".story-promo-go").textContent.trim(),
-    underHeader: link.previousElementSibling.matches("header.topbar"),
+    underHeader: link.closest(".story-discovery").previousElementSibling.matches("header.topbar"),
     directoryLoaded: !!window.LEAGUE_DATA["player-story"],
   };
 })()`);
-check("Story spotlight sits under the header and needs no directory download", spotlight.underHeader && !spotlight.directoryLoaded && spotlight.action.startsWith("Go"));
+check("Story spotlight sits under the header and needs no directory download", spotlight.underHeader && !spotlight.directoryLoaded && spotlight.action.startsWith("View story"));
 await evaluate(`document.querySelector(".story-promo-go").click()`);
 await waitFor(`document.documentElement.dataset.route === ${JSON.stringify(spotlight.route)}`, "featured player story");
 const entryRequests = await evaluate(`performance.getEntriesByType("resource").filter((r) => /\\/assets\\/index\\.js(\\?|$)/.test(r.name)).length`);
@@ -41,11 +42,12 @@ const featuredStory = await evaluate(`(() => {
     stats: "· " + metrics[3].textContent + " PTS (" + metrics[2].textContent + " GP)",
     next: document.querySelector(".story-promo").hash.slice(2) };
 })()`);
-check("Go opens the featured career with matching points and games", featuredStory.name === spotlight.name && featuredStory.stats === spotlight.stats);
+check("View story opens the featured career with matching points and games", featuredStory.name === spotlight.name && featuredStory.stats === spotlight.stats);
 check("the featured career offers another player's story", featuredStory.next !== spotlight.route);
 
 // Story summaries load separately from the group files used by the box scores.
-await evaluate(`document.querySelector('#tabs [data-view="player-story"]').click()`);
+await open("/season/33");
+await evaluate('document.querySelector(".story-browse").click()');
 await waitFor(`!!document.querySelector("#story-search")`, "story directory");
 await evaluate(`(() => {
   const search = document.querySelector("#story-search");
@@ -1532,6 +1534,11 @@ async function checkCard(label, expected) {
   check(label + " contains the recorded statistics", summary.includes(expected), summary);
   await evaluate('document.querySelector(".share-card .card-head button").click()');
 }
+await evaluate('document.querySelector(".box-stories summary").click()');
+await evaluate(`document.querySelector('.box-stories[open] a[href^="#/player-story/15202?"]').click()`);
+await waitFor('!!document.querySelector("#story-player-name")', "box score story");
+check("game roster opens the selected player story", await evaluate('document.querySelector("#story-player-name").textContent === "石文嫣"'));
+await open("/games/20863");
 await checkCard("Scorecard", "Arouse U13 · 47 · 永青U13 · 26");
 check("series uses the home perspective and scoped comparison", await evaluate(`
   document.querySelector(".game-series [aria-current] b").textContent === "W 47-26" &&
@@ -1547,11 +1554,12 @@ await evaluate('document.querySelector(".follow-player").click()');
 check("player favourite records the add action", await evaluate(`window.recordedActions.at(-1).join() === "favourite_changed,player,15202,add"`));
 await open("/season/33");
 await sess("Page.reload");
-await waitFor('!!document.querySelector(".profile-links > a")', "player favourite after reload");
+await waitFor('!!document.querySelector(".saved-player .row-link")', "player favourite after reload");
 check("recent and favourite links preserve player scope", await evaluate(
   '[...document.querySelectorAll(".profile-links a")].filter(a => a.hash === "#/players/15202?season=33&group=16").length === 2'
 ));
-await evaluate('document.querySelector(".profile-links > a").click()');
+check("favourites link to scoped player stories", await evaluate(`document.querySelector(".saved-story").hash === "#/player-story/15202?season=33&group=16"`));
+await evaluate('document.querySelector(".saved-player .row-link").click()');
 await waitFor('document.querySelector(".follow-player")?.getAttribute("aria-pressed") === "true"', "saved player");
 await evaluate('document.querySelector(".follow-player").click()');
 await open("/season/33");
