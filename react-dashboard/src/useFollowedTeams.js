@@ -1,3 +1,4 @@
+import { trackAction } from "./analytics.js";
 import { useCallback, useEffect, useState } from "react";
 
 function read(key, valid) {
@@ -43,8 +44,11 @@ export function useFollowedTeams() {
       const next = [...teams];
       next.splice(position, 0, team);
       save(next);
+      trackAction("favourite_changed", "team", team.id, "add");
     },
     unfollow(id) {
+      if (!teams.some(team => team.id === id)) return;
+      trackAction("favourite_changed", "team", id, "remove");
       save(teams.filter((team) => team.id !== id));
     },
   };
@@ -59,6 +63,7 @@ export function useProfiles() {
   return {
     players, recent, has,
     toggle(profile) {
+      trackAction("favourite_changed", "player", profile.id, has(profile) ? "remove" : "add");
       save(has(profile) ? players.filter(item => !same(item, profile)) : [profile, ...players]);
     },
     visit(profile) {

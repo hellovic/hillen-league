@@ -1509,9 +1509,25 @@ check("shooting breakdown shows three rates and counts at 320 px", await evaluat
 })()`));
 
 await open("/games/20863");
+await evaluate(`window.recordedActions = []; window.posthog.capture = (name, props) => {
+  if (!name.startsWith("$")) window.recordedActions.push([name, props.entity_type, props.entity_id, props.action]);
+}`);
 async function checkCard(label, expected) {
   await evaluate('document.querySelector(".preview-card").click()');
   await waitFor('!!document.querySelector(".share-card[open] .download-card:enabled")', label + " PNG ready");
+  check(label + " tracks download and WhatsApp intent", await evaluate(`(() => {
+    const link = document.querySelector(".whatsapp-link");
+    link.addEventListener("click", event => event.preventDefault(), { once: true });
+    link.click();
+    const original = HTMLAnchorElement.prototype.click;
+    try {
+      HTMLAnchorElement.prototype.click = () => {};
+      document.querySelector(".download-card").click();
+    } finally { HTMLAnchorElement.prototype.click = original; }
+    const [share, download] = window.recordedActions.slice(-2);
+    return share[0] === "whatsapp_clicked" && download[0] === "card_downloaded" &&
+      new URL(link.href).searchParams.get("text").endsWith("/" + share[1] + "s/" + share[2] + "/");
+  })()`));
   const summary = await evaluate('document.querySelector(".share-card canvas").getAttribute("aria-label")');
   check(label + " contains the recorded statistics", summary.includes(expected), summary);
   await evaluate('document.querySelector(".share-card .card-head button").click()');
@@ -1528,6 +1544,7 @@ await evaluate(`document.querySelector(".form-picker button:nth-child(2)").click
 await waitFor('document.querySelector(".form-picker button:nth-child(2)").ariaPressed === "true"', "rebound trend");
 check("rebound trend links to the right game", await evaluate(`document.querySelector('.form-values a[href="#/games/20863"] b').textContent === "7"`));
 await evaluate('document.querySelector(".follow-player").click()');
+check("player favourite records the add action", await evaluate(`window.recordedActions.at(-1).join() === "favourite_changed,player,15202,add"`));
 await open("/season/33");
 await sess("Page.reload");
 await waitFor('!!document.querySelector(".profile-links > a")', "player favourite after reload");
@@ -1549,7 +1566,9 @@ const teamMatch = '.my-teams-search-result[href^="#/teams/1595?"]';
 await waitFor(`!!document.querySelector('${teamMatch}')`, "Arouse in the team finder");
 await evaluate(`document.querySelector('${teamMatch}').click()`);
 await waitFor('document.querySelector(".follow-team")?.getAttribute("aria-pressed") === "false"', "team follow action");
+await evaluate(`window.posthog.capture = (name, props) => { if (name === "favourite_changed") window.teamAction = props; }`);
 await evaluate('document.querySelector(".follow-team").click()');
+check("team favourite records the add action", await evaluate('window.teamAction?.entity_type === "team" && window.teamAction.entity_id === 1595 && window.teamAction.action === "add"'));
 check("team finder leads to a follow action that saves the team", await evaluate(
   'document.querySelector(".follow-team").getAttribute("aria-pressed") === "true" && JSON.parse(localStorage.getItem("courtside-followed-teams"))[0].id === 1595'
 ));

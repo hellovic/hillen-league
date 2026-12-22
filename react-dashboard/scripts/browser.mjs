@@ -129,6 +129,7 @@ export async function startBrowser() {
 
     await sess("Runtime.enable");
     await sess("Page.enable");
+    await sess("Page.addScriptToEvaluateOnNewDocument", { source: "window.__hillenTest = true" });
     // Dark is the starting theme for the toggle tests on both Linux and macOS.
     await sess("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
     const evaluate = async (expression) => {

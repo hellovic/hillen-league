@@ -49,3 +49,15 @@ export function initAnalytics() {
     }
   });
 }
+
+// Only record league identifiers. Names and share contents stay out of these properties.
+export function trackAction(event, type, id, action) {
+  if (!canSend()) return;
+  try {
+    window.posthog.capture(event, {
+      entity_type: type, entity_id: Number(id), ...(action ? { action } : {}),
+    });
+  } catch {
+    // Storage, downloads and sharing must work even if the SDK fails.
+  }
+}

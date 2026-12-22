@@ -839,3 +839,4 @@ body.orange .chart-fit {
 .share-card .csv-btn, .card-actions .csv-btn, .preview-card { min-height: 44px; }
 .share-card button + button { margin-left: 6px; }
 .card-actions { display: flex; justify-content: center; margin-top: 14px; }
+.share-card .whatsapp-link { display: flex; justify-content: center; align-items: center; margin-top: 8px; }

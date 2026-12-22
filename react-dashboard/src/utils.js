@@ -163,7 +163,7 @@ export function go(hash) {
 
 /* The generated share page carries Open Graph tags for chat previews and
  * forwards visitors to the equivalent hash route. */
-function shareBase() {
+export function shareBase() {
   return location.origin + location.pathname.replace(/[^/]*$/, "");
 }
 

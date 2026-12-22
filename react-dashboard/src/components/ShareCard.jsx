@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { useLocale } from "../locale.jsx";
 import { calendarEvent } from "../calendar.js";
-import { hasResult } from "../utils.js";
+import { trackAction } from "../analytics.js";
+import { hasResult, shareBase } from "../utils.js";
 
 function draw(canvas, heading, title, subtitle, rows, footer) {
   const ctx = canvas.getContext("2d");
@@ -29,7 +30,7 @@ function draw(canvas, heading, title, subtitle, rows, footer) {
   text(footer, 54, 658, 32, 852, "#cdced4");
 }
 
-function CardButton({ name, label, lines }) {
+function CardButton({ name, label, lines, kind, id }) {
   const tr = useLocale().t;
   const dialog = useRef(null);
   const canvas = useRef(null);
@@ -50,10 +51,12 @@ function CardButton({ name, label, lines }) {
     link.href = URL.createObjectURL(file);
     link.download = file.name;
     link.click();
+    trackAction("card_downloaded", kind, id);
     setTimeout(() => URL.revokeObjectURL(link.href), 5000);
   }
   async function share() {
     try {
+      trackAction("native_share_requested", kind, id);
       await navigator.share({ files: [file] });
     } catch (error) {
       if (error.name !== "AbortError") setFailed(true);
@@ -70,6 +73,9 @@ function CardButton({ name, label, lines }) {
       <button className="csv-btn download-card" disabled={!file} onClick={download}>{tr("Download PNG")}</button>
       {file && navigator.share && navigator.canShare?.({ files: [file] }) &&
         <button className="csv-btn" onClick={share}>{tr("Share image")}</button>}
+      <a className="csv-btn whatsapp-link" target="_blank" rel="noopener noreferrer"
+        href={"https://wa.me/?text=" + encodeURIComponent(shareBase() + kind + "s/" + id + "/")}
+        onClick={() => trackAction("whatsapp_clicked", kind, id)}>{tr("WhatsApp link")}</a>
       {failed && <p role="alert">{tr("Image sharing unavailable")}</p>}
     </dialog>
   </>;
@@ -83,7 +89,7 @@ export function GameActions({ game }) {
   return <div className="card-actions">
     {event && <a className="csv-btn" href={"data:text/calendar;charset=utf-8," + encodeURIComponent(event)}
       download={`hillen-${game.event_id}.ics`}>{t("Add to calendar")}</a>}
-    {hasResult(game) && <CardButton name={`hillen-game-${game.event_id}`} label={label}
+    {hasResult(game) && <CardButton kind="game" id={game.event_id} name={`hillen-game-${game.event_id}`} label={label}
       lines={[t("Season {season}", { season: game.season_id }), group(game.group_name),
         game.game_date + " · " + t(game.status === "forfeit" ? "Forfeit" : "Final"),
         [[game.home_name, game.home_score], [game.away_name, game.away_score]], game.venue || t("Venue TBC")]} />}
@@ -92,7 +98,7 @@ export function GameActions({ game }) {
 
 export function PlayerCard({ player, season, id }) {
   const { t } = useLocale();
-  return <CardButton name={`hillen-player-${id}-${season}`} label={t("Player card")}
+  return <CardButton kind="player" id={id} name={`hillen-player-${id}-${season}`} label={t("Player card")}
     lines={[t("Season {season}", { season }), player.player_name, player.team_name,
       [["GP", player.gp], ["PTS", player.pts], ["REB", player.reb], ["AST", player.ast]], t("Season totals")]} />;
 }
