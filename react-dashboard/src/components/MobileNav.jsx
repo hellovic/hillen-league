@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { contextHash, go, seasonHash } from "../utils.js";
 
 /* Six bottom-bar destinations, in the order Vic asked for:
- * Overview · Standings · Story · Leaders · Compare · More (Teams, Players, Games).
+ * Overview · Standings · Story · Leaders · Games · More (Teams, Players, Compare).
  * The desktop rail keeps all views visible.
  * The first destination is called “Overview” on both breakpoints (UX-12), and
  * an active nested page marks the More control with aria-current plus a
@@ -13,9 +13,9 @@ const PRIMARY = [
   ["standings", "Standings"],
   ["player-story", "Story"],
   ["leaders", "Leaders"],
-  ["compare", "Compare"],
+  ["games", "Games"],
 ];
-const MORE = [["teams", "Teams"], ["players", "Players"], ["games", "Games"]];
+const MORE = [["teams", "Teams"], ["players", "Players"], ["compare", "Compare"]];
 
 function IconGrid() {
   return (
@@ -48,10 +48,10 @@ function IconTrophy() {
     </svg>
   );
 }
-function IconCompare() {
+function IconGames() {
   return (
     <svg className="od-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-      <path d="M4 8h13l-3-3M20 16H7l3 3" />
+      <rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4m10-4v4M3 10h18M7 15h4m2 0h4" />
     </svg>
   );
 }
@@ -68,7 +68,7 @@ const ICONS = {
   standings: IconBars,
   "player-story": IconStory,
   leaders: IconTrophy,
-  compare: IconCompare,
+  games: IconGames,
 };
 
 /* The dot is a non-colour selected cue (UX-16): it is shown on the current

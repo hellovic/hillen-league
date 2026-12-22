@@ -336,7 +336,7 @@ check("mobile shell shows bottom nav and hides the tab rail",
 const bottomBar = await evaluate(
   `[...document.querySelectorAll("#mobile-nav > button, #mobile-nav > details")].map((el) => el.querySelector("span").innerText.trim())`
 );
-const expectedBottomBar = ["Overview", "Standings", "Story", "Leaders", "Compare", "More"];
+const expectedBottomBar = ["Overview", "Standings", "Story", "Leaders", "Games", "More"];
 check("six bottom-bar destinations, in Vic's order",
   JSON.stringify(bottomBar) === JSON.stringify(expectedBottomBar),
   bottomBar.join(" · "));
@@ -346,9 +346,9 @@ check("mobile bottom nav navigates", true, await evaluate("location.hash"));
 await evaluate(`[...document.querySelectorAll("#mobile-nav [data-go]")].find((b) => b.dataset.go === "leaders").click()`);
 await waitFor(`location.hash.startsWith("#/leaders")`, "mobile Leaders navigation");
 check("mobile Leaders tab navigates", true, await evaluate("location.hash"));
-await evaluate(`[...document.querySelectorAll("#mobile-nav [data-go]")].find((b) => b.dataset.go === "compare").click()`);
-await waitFor(`location.hash.startsWith("#/compare")`, "mobile Compare navigation");
-check("mobile Compare tab navigates", true, await evaluate("location.hash"));
+await evaluate(`document.querySelector('#mobile-nav > [data-go="games"]').click()`);
+await waitFor('document.documentElement.dataset.route === "games"', "mobile Games navigation");
+check("Games tab marks itself current", await evaluate(`document.querySelector('#mobile-nav > [data-go="games"]').ariaCurrent === "page"`));
 await evaluate(`document.querySelector("#more-nav").open = true`);
 await sleep(100);
 const moreItems = await evaluate(`[...document.querySelectorAll("#more-nav [data-go]")].map((b) => b.dataset.go)`);
@@ -356,15 +356,15 @@ await sess("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Es
 await waitFor('!document.querySelector("#more-nav").open', "dismiss More");
 check("Escape restores focus to More", await evaluate('document.activeElement.matches("#more-nav summary")'));
 await evaluate('document.querySelector("#more-nav summary").click()');
-check("More menu holds Teams, Players and Games", JSON.stringify(moreItems) === JSON.stringify(["teams", "players", "games"]), moreItems.join(", "));
+check("More menu holds Teams, Players and Compare", JSON.stringify(moreItems) === JSON.stringify(["teams", "players", "compare"]), moreItems.join(", "));
 await evaluate(`[...document.querySelectorAll("#more-nav [data-go]")].find((b) => b.dataset.go === "players").click()`);
 await waitFor(`location.hash.startsWith("#/players")`, "mobile more-menu navigation");
 check("mobile “More” menu reaches Players", true, await evaluate("location.hash"));
 await evaluate(`document.querySelector("#more-nav").open = true`);
 await sleep(100);
-await evaluate(`document.querySelector('#more-nav [data-go="games"]').click()`);
-await waitFor(`document.documentElement.dataset.route === "games"`, "mobile Games navigation");
-check("mobile More menu reaches Games and marks itself current", await evaluate(`document.querySelector("#more-nav > summary").getAttribute("aria-current") === "page"`));
+await evaluate(`document.querySelector('#more-nav [data-go="compare"]').click()`);
+await waitFor(`document.documentElement.dataset.route === "compare"`, "mobile Compare navigation");
+check("mobile More menu reaches Compare and marks itself current", await evaluate(`document.querySelector("#more-nav > summary").getAttribute("aria-current") === "page"`));
 await evaluate(`document.querySelector('#mobile-nav > [data-go="player-story"]').click()`);
 await waitFor(`!!document.querySelector("#story-search")`, "mobile Story directory");
 check("mobile Story tab opens the directory and marks itself current", await evaluate(`document.querySelector('#mobile-nav > [data-go="player-story"]').getAttribute("aria-current") === "page"`));
